@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css">
+<title>RIMINI MARATHON 2027</title>
+</head>
+<body>
+<header class="top"><div><span class="eyebrow">IL TUO PERCORSO</span><h1>RIMINI <b>MARATHON</b></h1><p>18 aprile 2027 · Road to race day</p></div><button id="themeBtn" class="round" aria-label="Cambia tema">◐</button></header>
+<main>
+<section id="home" class="view active">
+<div class="hero"><div><span class="eyebrow light">OBIETTIVO</span><h2>Una maratona.<br>Un percorso.</h2><p>Ogni allenamento conta.</p></div><div class="days"><strong id="days">—</strong><small>GIORNI ALLA GARA</small></div></div>
+<div class="section-head"><h2>La tua preparazione</h2><span class="pill">STAGIONE 2026/27</span></div>
+<div class="stats"><article><small>SETTIMANA</small><strong id="week">W7</strong><span>Preparazione</span></article><article><small>KM SETTIMANALI</small><strong id="kms">—</strong><span>Registrati</span></article><article><small>ALLENAMENTI</small><strong id="sessions">0</strong><span>Nel diario</span></article></div>
+<div class="panel"><div class="panel-title"><h3>Prossimo passo</h3><span>→</span></div><p>Registra la tua attività e tieni sotto controllo il carico settimanale.</p><button class="primary" data-go="diario">＋ Registra allenamento</button></div>
+<div class="notice">La tua Bibbia W1–W26 resta il riferimento: questa app archivia e organizza i tuoi dati senza modificarla automaticamente.</div>
+</section>
+<section id="programma" class="view"><div class="section-head"><h2>Programma</h2><span class="pill">W1–W26</span></div><div class="panel"><h3>Macroperiodizzazione</h3><p>Inserisci o importa il tuo programma di preparazione. Le settimane e gli obiettivi vengono mantenuti come li hai definiti.</p><textarea id="planText" placeholder="Incolla qui le note del programma o della settimana…"></textarea><button class="primary" id="savePlan">Salva programma</button><p class="muted" id="planStatus"></p></div></section>
+<section id="diario" class="view"><div class="section-head"><h2>Diario</h2><span class="pill">ALLENAMENTI</span></div><div class="panel"><h3>Nuova attività</h3><form id="workoutForm"><label>Tipo<select id="type"><option>Corsa</option><option>Calisthenics</option><option>Calciotto</option><option>Riposo</option><option>Altro</option></select></label><div class="two"><label>Data<input id="date" type="date" required></label><label>Distanza (km)<input id="distance" type="number" min="0" step="0.01" placeholder="Es. 8.5"></label></div><div class="two"><label>Durata<input id="duration" placeholder="Es. 00:45:20"></label><label>FC media<input id="hr" type="number" min="0" placeholder="bpm"></label></div><label>Note<textarea id="notes" placeholder="Sensazioni, RPE, fastidi…"></textarea></label><button class="primary" type="submit">Salva allenamento</button></form></div><div id="workouts" class="entries"></div></section>
+<section id="progressi" class="view"><div class="section-head"><h2>Progressi</h2><span class="pill">RIEPILOGO</span></div><div class="stats"><article><small>KM TOTALI</small><strong id="totalKm">0</strong><span>Nel diario</span></article><article><small>ATTIVITÀ</small><strong id="totalActivities">0</strong><span>Registrate</span></article><article><small>ULTIMA USCITA</small><strong id="lastRun">—</strong><span>Data</span></article></div><div class="panel"><h3>Andamento</h3><p class="muted">I riepiloghi si aggiornano in base alle attività che registri.</p><div id="history"></div></div></section>
+<section id="dati" class="view"><div class="section-head"><h2>Dati e backup</h2><span class="pill">ARCHIVIO LOCALE</span></div><div class="panel"><h3>Esporta archivio</h3><p>Genera un file JSON da salvare su File/iCloud Drive o inviare con AirDrop.</p><button class="primary" id="exportBtn">Esporta backup JSON</button></div><div class="panel"><h3>Importa archivio</h3><p>Seleziona un backup JSON. Le attività vengono unite evitando duplicati.</p><input id="importFile" type="file" accept=".json,application/json"><button class="secondary" id="importBtn">Importa backup</button><p class="muted" id="dataStatus"></p></div><div class="notice">I dati rimangono su questo dispositivo. Il trasferimento su un altro dispositivo avviene tramite esportazione e importazione manuale (iCloud Drive o AirDrop).</div></section>
+</main>
+<nav class="tabbar"><button class="tab selected" data-go="home">⌂<small>Home</small></button><button class="tab" data-go="programma">▤<small>Programma</small></button><button class="tab" data-go="diario">＋<small>Diario</small></button><button class="tab" data-go="progressi">↗<small>Progressi</small></button><button class="tab" data-go="dati">☷<small>Dati</small></button></nav>
+<script src="./app.js"></script>
+</body></html>
