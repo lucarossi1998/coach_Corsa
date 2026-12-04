@@ -46,7 +46,22 @@ if(plan&&currentRow){
 }
 }
 function days(){renderHome()}
-async function refresh(){const a=await all();$("sessions").textContent=a.length;$("totalActivities").textContent=a.length;const km=a.reduce((s,x)=>s+(Number(x.distance)||0),0);$("totalKm").textContent=km.toFixed(1);const monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);monday.setHours(0,0,0,0);const weekly=a.filter(x=>new Date(x.date+"T12:00:00")>=monday).reduce((s,x)=>s+(Number(x.distance)||0),0);$("kms").textContent=weekly.toFixed(1);$("lastRun").textContent=a[0]?.date||"—";$("workouts").innerHTML=a.map(x=>'<div class="entry"><strong>'+esc(x.type)+' · '+esc(x.date)+'</strong><p>'+(x.distance?Number(x.distance).toFixed(2)+' km · ':'')+esc(x.duration||"")+(x.hr?' · FC '+esc(x.hr):'')+'</p>'+(x.notes?'<p>'+esc(x.notes)+'</p>':'')+'</div>').join("")||'<p class="muted">Nessun allenamento registrato.</p>';$("history").innerHTML=a.slice(0,6).map(x=>'<div class="entry"><strong>'+esc(x.date)+' · '+esc(x.type)+'</strong><p>'+(x.distance||0)+' km</p></div>').join("")||'<p class="muted">Registra le prime attività per vedere i progressi.</p>'}
+async function refresh(){
+const activities=await all();
+$("sessions").textContent=activities.length;
+$("totalActivities").textContent=activities.length;
+const totalKm=activities.reduce((sum,item)=>sum+(Number(item.distance)||0),0);
+$("totalKm").textContent=totalKm.toFixed(1);
+const monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);monday.setHours(0,0,0,0);
+const weeklyKm=activities.filter(item=>new Date(item.date+"T12:00:00")>=monday).reduce((sum,item)=>sum+(Number(item.distance)||0),0);
+$("kms").textContent=weeklyKm.toFixed(1);
+$("lastRun").textContent=activities[0]?.date||"—";
+$("workouts").innerHTML=activities.map(item=>'<div class="entry"><strong>'+esc(item.type)+' · '+esc(item.date)+'</strong><p>'+(item.distance?Number(item.distance).toFixed(2)+' km · ':'')+esc(item.duration||"")+(item.hr?' · FC '+esc(item.hr):'')+'</p>'+(item.notes?'<p>'+esc(item.notes)+'</p>':'')+'</div>').join("")||'<p class="muted">Nessun allenamento registrato.</p>';
+$("history").innerHTML=activities.slice(0,6).map(item=>'<div class="entry"><strong>'+esc(item.date)+' · '+esc(item.type)+'</strong><p>'+(item.distance||0)+' km</p></div>').join("")||'<p class="muted">Registra le prime attività per vedere i progressi.</p>';
+const recent=$("homeRecent");
+if(recent)recent.innerHTML=activities.slice(0,3).map(item=>'<div class="home-recent-item"><span class="recent-date">'+esc(new Date(item.date+"T12:00:00").toLocaleDateString("it-IT",{day:"2-digit",month:"short"}))+'</span><div><strong>'+esc(item.type)+'</strong><small>'+(item.distance?Number(item.distance).toFixed(2)+' km':'Attività registrata')+(item.duration?' · '+esc(item.duration):'')+'</small></div></div>').join("")||'<p class="muted">Le attività che registri compariranno qui.</p>';
+renderHome();
+}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("date").value=new Date().toISOString().slice(0,10);
 $("workoutForm").addEventListener("submit",async e=>{e.preventDefault();await writeItem(STORE,{id:crypto.randomUUID(),type:$("type").value,date:$("date").value,distance:$("distance").value,duration:$("duration").value,hr:$("hr").value,notes:$("notes").value});e.target.reset();$("date").value=new Date().toISOString().slice(0,10);await refresh();nav("diario")});
