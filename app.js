@@ -126,7 +126,7 @@ function renderRacePlan(plan){
   $("removeRacePlan")?.addEventListener("click",()=>{localStorage.removeItem("coach-race-plan");localStorage.removeItem("coach-race-settings");renderRacePlan(null);days();$("planBuilderStatus").textContent="Tabella rimossa. Le note del programma e il diario non sono stati modificati."});
 }
 function initRacePlanner(){
-  const form=$("racePlanForm");if(!form||form.dataset.initialized==="1")return;form.dataset.initialized="1";
+  const form=$("racePlanForm");if(!form)return;
   const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");
   if(settings){
     $("planRaceType").value=settings.raceType||"marathon";
@@ -141,6 +141,7 @@ function initRacePlanner(){
   }
   const saved=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
   if(saved)renderRacePlan(saved);
+  if(form.dataset.initialized==="1")return;form.dataset.initialized="1";
   form.addEventListener("submit",e=>{
     e.preventDefault();
     try{
