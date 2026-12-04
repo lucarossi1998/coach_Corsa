@@ -111,7 +111,7 @@ function buildRacePlan(data){
     const recovery="Almeno 1 giorno di recupero completo o attività alternativa facile; separare le sedute chiave.";
     rows.push({week:i,phase,focus:weeklyFocus(phase,profile),pattern,quality,specific,long:profile.long,strength,recovery,km:volumeLabel,factor});
   }
-  return {createdAt:new Date().toISOString(),raceType:data.raceType,raceLabel:profile.label,customDistance:data.customDistance||"",date:data.date,level:data.level,runDays:data.runDays,weeklyKm:data.weeklyKm,longRun:data.longRun,surface:data.surface,goal:data.goal,goalTime:data.goalTime||"",weeks:total,shownWeeks:weeks,warnings,rows,profileNotes:profile.notes};
+  return {createdAt:new Date().toISOString(),raceType:data.raceType,raceLabel:profile.label+(data.raceType==="custom"&&data.customDistance?" · "+data.customDistance:""),customDistance:data.customDistance||"",date:data.date,level:data.level,runDays:data.runDays,weeklyKm:data.weeklyKm,longRun:data.longRun,surface:data.surface,goal:data.goal,goalTime:data.goalTime||"",weeks:total,shownWeeks:weeks,warnings,rows,profileNotes:profile.notes};
 }
 function renderRacePlan(plan){
   const root=$("planGenerated");if(!root)return;
@@ -126,7 +126,7 @@ function renderRacePlan(plan){
   $("removeRacePlan")?.addEventListener("click",()=>{localStorage.removeItem("coach-race-plan");localStorage.removeItem("coach-race-settings");renderRacePlan(null);days();$("planBuilderStatus").textContent="Tabella rimossa. Le note del programma e il diario non sono stati modificati."});
 }
 function initRacePlanner(){
-  const form=$("racePlanForm");if(!form)return;
+  const form=$("racePlanForm");if(!form||form.dataset.initialized==="1")return;form.dataset.initialized="1";
   const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");
   if(settings){
     $("planRaceType").value=settings.raceType||"marathon";
@@ -137,14 +137,14 @@ function initRacePlanner(){
     $("planLongRun").value=settings.longRun||"";
     $("planSurface").value=settings.surface||"road";
     $("planGoal").value=settings.goal||"finish";
-    $("planGoalTime").value=settings.goalTime||"";
+    $("planGoalTime").value=settings.goalTime||"";$("planCustomDistance").value=settings.customDistance||"";
   }
   const saved=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
   if(saved)renderRacePlan(saved);
   form.addEventListener("submit",e=>{
     e.preventDefault();
     try{
-      const data={raceType:$("planRaceType").value,date:$("planRaceDate").value,level:$("planLevel").value,runDays:Number($("planRunDays").value),weeklyKm:Number($("planWeeklyKm").value),longRun:Number($("planLongRun").value||0),surface:$("planSurface").value,goal:$("planGoal").value,goalTime:$("planGoalTime").value.trim()};
+      const data={raceType:$("planRaceType").value,date:$("planRaceDate").value,level:$("planLevel").value,runDays:Number($("planRunDays").value),weeklyKm:Number($("planWeeklyKm").value),longRun:Number($("planLongRun").value||0),surface:$("planSurface").value,goal:$("planGoal").value,goalTime:$("planGoalTime").value.trim(),customDistance:$("planCustomDistance").value.trim()};
       if(!data.date||!data.weeklyKm||data.weeklyKm<=0)throw new Error("Inserisci la data della gara e il volume medio attuale.");
       const plan=buildRacePlan(data);
       localStorage.setItem("coach-race-settings",JSON.stringify(data));
@@ -160,7 +160,7 @@ $("librarySearch").addEventListener("input",renderLibrary);$("libraryCategory").
 $("libraryList").addEventListener("click",async e=>{const save=e.target.closest("[data-save-summary]");if(save){const item=(await allLibrary()).find(x=>x.id===save.dataset.saveSummary);const field=$("libraryList").querySelector('[data-summary-input="'+CSS.escape(save.dataset.saveSummary)+'"]');if(!item||!field)return;item.scientificSummary=field.value.trim();item.scientificSummaryUpdatedAt=new Date().toISOString();await writeItem(LIBRARY_STORE,item);await renderLibrary();return}const insert=e.target.closest("[data-insert-library]");if(insert){const item=(await allLibrary()).find(x=>x.id===insert.dataset.insertLibrary);if(item)addToPlan(item)}});
 $("libraryForm").addEventListener("submit",async e=>{e.preventDefault();const title=$("newLibraryTitle").value.trim();const url=$("newLibraryUrl").value.trim();if(url&&!/^https?:\/\//i.test(url)){alert("Il link deve iniziare con http:// o https://");return}const item={id:"custom-"+crypto.randomUUID(),kind:$("newLibraryKind").value,category:$("newLibraryCategory").value.trim(),title,level:"Elemento personale",summary:$("newLibrarySummary").value.trim(),structure:$("newLibraryStructure").value.trim(),adaptation:$("newLibraryAdaptation").value.trim(),sourceTitle:$("newLibrarySource").value.trim(),sourceUrl:url,tags:"personale",builtin:false,createdAt:new Date().toISOString()};await writeItem(LIBRARY_STORE,item);e.target.reset();$("librarySearch").value="";$("libraryCategory").value="all";libraryKind="all";document.querySelectorAll("[data-library-kind]").forEach(x=>x.classList.toggle("selected",x.dataset.libraryKind==="all"));await renderLibrary();$("add-library")?.removeAttribute("open")});
 $("savePlan").onclick=()=>{localStorage.setItem("rm-plan",$("planText").value);$("planStatus").textContent="Programma salvato su questo dispositivo."};
-$("exportBtn").onclick=async()=>{const data={app:"COACH CORSA",version:3,exportedAt:new Date().toISOString(),activities:await all(),library:await allLibrary(),plan:localStorage.getItem("rm-plan")||"",raceSettings:JSON.parse(localStorage.getItem("coach-race-settings")||"null"),generatedRacePlan:JSON.parse(localStorage.getItem("coach-race-plan")||"null")};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rimini-marathon-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url)};
+$("exportBtn").onclick=async()=>{const data={app:"COACH CORSA",version:3,exportedAt:new Date().toISOString(),activities:await all(),library:await allLibrary(),plan:localStorage.getItem("rm-plan")||"",raceSettings:JSON.parse(localStorage.getItem("coach-race-settings")||"null"),generatedRacePlan:JSON.parse(localStorage.getItem("coach-race-plan")||"null")};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="coach-corsa-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url)};
 $("importBtn").onclick=async()=>{const f=$("importFile").files[0];if(!f){$("dataStatus").textContent="Seleziona prima un file JSON.";return}try{const data=JSON.parse(await f.text());if(!Array.isArray(data.activities))throw Error("Formato non valido");const existing=new Set((await all()).map(x=>x.id));let n=0;for(const x of data.activities){if(x.id&&!existing.has(x.id)){await writeItem(STORE,x);n++}}const existingLib=new Set((await allLibrary()).map(x=>x.id));let m=0;if(Array.isArray(data.library)){for(const x of data.library){if(x.id&&!existingLib.has(x.id)){await writeItem(LIBRARY_STORE,x);m++}}}if(typeof data.plan==="string"&&!localStorage.getItem("rm-plan")){$("planText").value=data.plan;localStorage.setItem("rm-plan",data.plan)}if(data.raceSettings)localStorage.setItem("coach-race-settings",JSON.stringify(data.raceSettings));if(data.generatedRacePlan)localStorage.setItem("coach-race-plan",JSON.stringify(data.generatedRacePlan));await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner();$("dataStatus").textContent="Importate "+n+" attività e "+m+" elementi della libreria nuovi."}catch(e){$("dataStatus").textContent="Impossibile importare: file non valido."}};
 $("planText").value=localStorage.getItem("rm-plan")||"";
 openDB().then(async()=>{await seedLibrary();days();await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner()}).catch(e=>alert("Errore archivio locale: "+e));
