@@ -20,6 +20,26 @@
     {id:"S15",authors:"McDermott BP, Anderson SA, Armstrong LE et al.",year:2017,title:"National Athletic Trainers' Association Position Statement: Fluid Replacement for the Physically Active",type:"Position statement / consensus",url:"https://pubmed.ncbi.nlm.nih.gov/28985128/",doi:"10.4085/1062-6050-52.9.02",supports:"Idratazione individualizzata e rischi sia di disidratazione sia di eccessiva assunzione di liquidi.",limit:"Le strategie dipendono da sudorazione, ambiente, durata, intensità e caratteristiche individuali."}
   ];
 
+  const evidenceLevels = {
+    S01:"Moderata per descrivere pratiche d'élite; trasferibilità agli amatori limitata.",
+    S02:"Bassa–moderata: studi eterogenei e modelli non universalmente superiori.",
+    S03:"Bassa–moderata: revisione narrativa e best practice; forte specificità per atleti di livello mondiale.",
+    S04:"Moderata: meta-analisi su atleti competitivi di sport diversi.",
+    S05:"Moderata: meta-analisi endurance, ma con popolazioni e protocolli eterogenei.",
+    S06:"Da molto bassa a moderata secondo il metodo; non tutti gli esiti migliorano.",
+    S07:"Moderata per alcuni metodi di forza, bassa per i metodi combinati.",
+    S08:"Bassa/eterogenea: non identifica soglie universali di progressione del carico.",
+    S09:"Molto bassa: pochi studi eleggibili e risultati limitati.",
+    S10:"Descrittiva: analisi di piani pubblicati, non dimostra causalità né un piano ottimale.",
+    S11:"Scoping review: ampia mappa della letteratura, ma nessun consenso definitivo sui protocolli.",
+    S12:"Molto bassa: caso singolo d'élite, utile come esempio e non come prova generale.",
+    S13:"Osservazionale: identifica associazioni, non giustifica una tecnica di corsa universale.",
+    S14:"Revisione contemporanea: utile per aggiornare il quadro; i dosaggi molto elevati restano da confermare.",
+    S15:"Position statement: raccomandazioni da individualizzare su sudorazione, ambiente e durata."
+  };
+  sources.forEach(source => { source.evidenceLevel = evidenceLevels[source.id] || "Livello non classificato"; });
+
+
   const races = [
     {id:"sprint",label:"Velocità · 60–200 m",family:"pista",focus:"Accelerazione, velocità massima, tecnica, capacità di mantenere velocità",key1:"Accelerazioni brevi e prove di velocità con recupero completo",key2:"Velocità lanciata / tecnica di corsa / forza-potenza",long:"Corsa facile breve o attività aerobica complementare; il lungo tradizionale non è centrale",strength:"Forza, potenza, pliometria e controllo del volume ad alta intensità",taper:1,notes:"La programmazione richiede competenze specifiche di sprint; la banca dati offre una struttura generale, non un piano da allenatore di atletica."},
     {id:"400",label:"400 m",family:"pista",focus:"Velocità, resistenza alla velocità, capacità lattacida e tecnica sotto fatica",key1:"Accelerazioni e velocità con recuperi ampi",key2:"Resistenza alla velocità / prove specifiche frazionate",long:"Corsa aerobica di supporto, dosata sul profilo dell'atleta",strength:"Forza e potenza, con elevato controllo della fatica neuromuscolare",taper:1,notes:"La quota aerobica e anaerobica dipende dal profilo e dalla specializzazione."},
