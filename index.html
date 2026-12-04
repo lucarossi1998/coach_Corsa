@@ -2,22 +2,22 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f5f6f8"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f6f3"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css">
 <title>COACH CORSA</title>
 </head>
 <body>
-<header class="top"><div><span class="eyebrow">IL TUO ALLENATORE DIGITALE</span><h1><b>COACH CORSA</b></h1><p>Preparazione strutturata per ogni distanza</p></div><button id="themeBtn" class="round" aria-label="Cambia tema">◐</button></header>
+<header class="top"><div><span class="eyebrow">RUNNING TRAINING PLATFORM</span><h1><b>COACH CORSA</b></h1><p>Pianifica. Allenati. Migliora.</p></div><button id="themeBtn" class="round" aria-label="Cambia tema">◐</button></header>
 <main>
 <section id="home" class="view active">
-<div class="hero"><div><span class="eyebrow light">OBIETTIVO</span><h2>Ogni gara.<br>Un percorso.</h2><p>Ogni allenamento conta.</p></div><div class="days"><strong id="days">—</strong><small>GIORNI ALLA GARA</small></div></div>
-<div class="section-head"><h2>La tua preparazione</h2><span class="pill">IL TUO OBIETTIVO</span></div>
-<div class="stats"><article><small>SETTIMANA</small><strong id="week">W7</strong><span>Preparazione</span></article><article><small>KM SETTIMANALI</small><strong id="kms">—</strong><span>Registrati</span></article><article><small>ALLENAMENTI</small><strong id="sessions">0</strong><span>Nel diario</span></article></div>
-<div class="panel"><div class="panel-title"><h3>Prossimo passo</h3><span>→</span></div><p>Costruisci la preparazione per la tua prossima gara, registra le attività e monitora il carico.</p><button class="primary" data-go="diario">＋ Registra allenamento</button></div>
-<div class="notice">La Libreria Coach Corsa raccoglie sedute e metodologie documentate. Ogni proposta va adattata ai tuoi dati e approvata prima di entrare nel calendario.</div>
+<div class="hero"><div class="hero-copy"><span class="eyebrow light">IL TUO PROSSIMO GARA</span><h2>La tua corsa.<br>La tua evoluzione.</h2><p>Un percorso costruito intorno a te.</p></div><div class="days"><strong id="days">—</strong><small>GIORNI ALLA GARA</small></div></div>
+<div class="section-head"><h2>La tua preparazione</h2><span class="pill">RUNNING PROFILE</span></div>
+<div class="stats"><article><small>SETTIMANA</small><strong id="week">W7</strong><span>Programmazione</span></article><article><small>KM SETTIMANALI</small><strong id="kms">—</strong><span>Questa settimana</span></article><article><small>ALLENAMENTI</small><strong id="sessions">0</strong><span>Nel diario</span></article></div>
+<div class="panel"><div class="panel-title"><h3>Prossimo passo</h3><span>→</span></div><p>Definisci il tuo obiettivo, organizza le settimane e tieni traccia di ogni allenamento.</p><button class="primary" data-go="diario">＋ Registra allenamento</button></div>
+<div class="notice">La tua piattaforma per la corsa: dalle prime 5 km alla maratona, dalla pista al trail e alle ultra distanze.</div>
 </section>
 <section id="programma" class="view"><div class="section-head"><h2>Programma</h2><span class="pill">PIANIFICAZIONE GARE</span></div>
-<div class="panel planner-panel"><h3>Costruisci la preparazione</h3><p>Genera una prima tabella per pista, strada, trail o ultra in base alla gara, al tempo disponibile e al carico attuale. Il risultato è una bozza da verificare e personalizzare.</p>
+<div class="panel planner-panel"><h3>Progetta il tuo percorso</h3><p>Imposta la tua gara e il tuo punto di partenza. Coach Corsa organizza una prima struttura di preparazione da verificare e personalizzare.</p>
 <form id="racePlanForm">
 <div class="two"><label>Tipo di gara<select id="planRaceType"><option value="sprint">Velocità 60–200 m</option><option value="400">400 m</option><option value="800">800 m</option><option value="1500">1500 m / Miglio</option><option value="3000-5000">3000–5000 m</option><option value="10k">10 km</option><option value="half">Mezza maratona</option><option value="marathon" selected>Maratona</option><option value="trail-short">Trail fino a 30 km</option><option value="trail-ultra">Trail / Ultra oltre 30 km</option><option value="ultra-road">Ultra strada 50 km e oltre</option><option value="custom">Distanza personalizzata</option></select></label>
 <label>Data della gara<input id="planRaceDate" type="date" required></label></div>
@@ -31,17 +31,17 @@
 <button class="primary" type="submit">Genera tabella di preparazione</button></form>
 <p class="muted" id="planBuilderStatus" aria-live="polite"></p><div id="planGenerated"></div>
 </div>
-<div class="panel"><h3>Note e programma approvato</h3><p>Le note già salvate restano separate dalla nuova tabella generata. Puoi usarle per registrare modifiche e decisioni condivise.</p><textarea id="planText" placeholder="Note, programma approvato, modifiche e decisioni…"></textarea><button class="primary" id="savePlan">Salva note del programma</button><p class="muted" id="planStatus"></p></div></section>
+<div class="panel"><h3>Il tuo spazio di lavoro</h3><p>Le note già salvate restano separate dalla nuova tabella generata. Puoi usarle per registrare modifiche e decisioni condivise.</p><textarea id="planText" placeholder="Note, programma approvato, modifiche e decisioni…"></textarea><button class="primary" id="savePlan">Salva note del programma</button><p class="muted" id="planStatus"></p></div></section>
 <section id="diario" class="view"><div class="section-head"><h2>Diario</h2><span class="pill">ALLENAMENTI</span></div><div class="panel"><h3>Nuova attività</h3><form id="workoutForm"><label>Tipo<select id="type"><option>Corsa</option><option>Calisthenics</option><option>Calciotto</option><option>Riposo</option><option>Altro</option></select></label><div class="two"><label>Data<input id="date" type="date" required></label><label>Distanza (km)<input id="distance" type="number" min="0" step="0.01" placeholder="Es. 8.5"></label></div><div class="two"><label>Durata<input id="duration" placeholder="Es. 00:45:20"></label><label>FC media<input id="hr" type="number" min="0" placeholder="bpm"></label></div><label>Note<textarea id="notes" placeholder="Sensazioni, RPE, fastidi…"></textarea></label><button class="primary" type="submit">Salva allenamento</button></form></div><div id="workouts" class="entries"></div></section>
 <section id="libreria" class="view">
 <div class="section-head"><h2>Libreria</h2><span class="pill" id="libraryCount">— ELEMENTI</span></div>
-<p class="intro">Allenamenti singoli e metodologie di preparazione, con note di adattamento e fonti consultabili.</p>
+<p class="intro">Una raccolta di sedute, metodi e principi per costruire la preparazione di qualsiasi distanza.</p>
 <div class="panel library-tools">
 <label>Cerca nella libreria<input id="librarySearch" type="search" placeholder="Es. soglia, lungo, norvegese…"></label>
 <div class="filter-row"><button class="filter-chip selected" data-library-kind="all">Tutto</button><button class="filter-chip" data-library-kind="workout">Allenamenti</button><button class="filter-chip" data-library-kind="method">Metodologie</button><button class="filter-chip" data-library-kind="research">Studi archiviati</button></div>
 <label>Categoria<select id="libraryCategory"><option value="all">Tutte le categorie</option></select></label>
 </div>
-<section class="panel database-panel"><div class="research-heading"><div><h3>Banca dati tecnica</h3><p>Archivio curato di metodologie, sedute, principi e profili gara, con fonti consultabili e limiti delle evidenze.</p></div><span class="research-provider">COACH DATABASE</span></div><p class="database-count" id="trainingSourceCount"></p><div id="trainingRaceProfiles" class="race-profile-grid"></div><details class="database-sources"><summary>Bibliografia e riferimenti</summary><div id="trainingSources"></div></details><p class="database-note">Le fonti descrivono popolazioni e contesti diversi. Le evidenze sugli atleti élite non vengono trasferite automaticamente agli amatori. Le indicazioni sono modelli da adattare, non prescrizioni mediche.</p></section><div id="libraryList" class="library-list"></div>
+<section class="panel database-panel"><div class="research-heading"><div><h3>Banca dati tecnica</h3><p>Archivio curato di metodologie, sedute, principi e profili gara, con fonti consultabili e limiti delle evidenze.</p></div><span class="research-provider">RUNNING KNOWLEDGE</span></div><p class="database-count" id="trainingSourceCount"></p><div id="trainingRaceProfiles" class="race-profile-grid"></div><details class="database-sources"><summary>Bibliografia e riferimenti</summary><div id="trainingSources"></div></details><p class="database-note">Le fonti descrivono popolazioni e contesti diversi. Le evidenze sugli atleti élite non vengono trasferite automaticamente agli amatori. Le indicazioni sono modelli da adattare, non prescrizioni mediche.</p></section><div id="libraryList" class="library-list"></div>
 <details class="panel add-library" id="add-library">
 <summary>＋ Aggiungi un elemento personale</summary>
 <form id="libraryForm">
