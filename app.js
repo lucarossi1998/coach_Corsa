@@ -5,9 +5,47 @@ function writeItem(store,x){return new Promise((ok,no)=>{const r=db.transaction(
 function all(){return readAll(STORE).then(a=>a.sort((x,y)=>y.date.localeCompare(x.date)))}
 function allLibrary(){return readAll(LIBRARY_STORE).then(a=>a.sort((x,y)=>x.title.localeCompare(y.title,"it")))}
 async function seedLibrary(){const current=await allLibrary(),ids=new Set(current.map(x=>x.id));const starter=[...(window.STARTER_LIBRARY||[]),...((window.TRAINING_DATABASE&&window.TRAINING_DATABASE.items)||[])];for(const item of starter){if(!ids.has(item.id)){await writeItem(LIBRARY_STORE,{...item,builtin:true,createdAt:new Date().toISOString()});ids.add(item.id)}}}
-function nav(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("selected",x.dataset.go===id));window.scrollTo(0,0);if(id==="libreria")renderLibrary()}
+function nav(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("selected",x.dataset.go===id));window.scrollTo(0,0);if(id==="libreria")renderLibrary();if(id==="home")renderHome()}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
-function days(){const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");const target=settings&&settings.date?new Date(settings.date+"T00:00:00"):null;const now=new Date();const d=target?Math.ceil((target-now)/86400000):null;$("days").textContent=d===null?"—":Math.max(0,d);const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");if(plan){const started=new Date(plan.createdAt);const elapsed=Math.max(1,Math.floor((now-started)/604800000)+1);$("week").textContent="W"+Math.min(elapsed,plan.shownWeeks)+"/"+plan.shownWeeks}else $("week").textContent="—"}
+function renderHome(){
+const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");
+const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+const profile=(window.TRAINING_DATABASE?.races||[]).find(x=>x.id===settings?.raceType);
+const raceName=settings?(settings.raceType==="custom"?(settings.customDistance||"Gara personalizzata"):(profile?.label||"Gara selezionata")):"";
+const title=$("homeRaceTitle"),subtitle=$("homeRaceSubtitle"),eyebrow=$("homeHeroEyebrow"),countdown=$("homeCountdown");
+if(settings&&settings.date){
+  if(title)title.textContent=raceName;
+  if(subtitle){const dt=new Date(settings.date+"T00:00:00");subtitle.textContent="Obiettivo · "+dt.toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"})+(settings.goalTime?" · Target "+settings.goalTime:"");}
+  if(eyebrow)eyebrow.textContent="IL TUO PROSSIMO OBIETTIVO";
+  if(countdown)countdown.hidden=false;
+  const daysLeft=Math.ceil((new Date(settings.date+"T00:00:00")-new Date())/86400000);
+  if($("days"))$("days").textContent=String(Math.max(0,daysLeft));
+}else{
+  if(title)title.textContent="Ogni gara.\nUn nuovo percorso.";
+  if(subtitle)subtitle.textContent="Dalla prima corsa al prossimo grande obiettivo.";
+  if(eyebrow)eyebrow.textContent="RUNNING PROFILE";
+  if(countdown)countdown.hidden=true;
+  if($("days"))$("days").textContent="—";
+}
+let currentWeek=0,currentRow=null;
+if(plan&&plan.createdAt&&Array.isArray(plan.rows)){
+  const elapsed=Math.max(1,Math.floor((Date.now()-new Date(plan.createdAt).getTime())/604800000)+1);
+  currentWeek=Math.min(elapsed,plan.shownWeeks||plan.rows.length);
+  currentRow=plan.rows.find(row=>row.week===currentWeek)||plan.rows[plan.rows.length-1];
+}
+if($("week"))$("week").textContent=currentWeek?"W"+currentWeek+"/"+(plan.shownWeeks||plan.rows.length):"—";
+const panelTitle=$("homePanelTitle"),panelCopy=$("homePanelCopy"),action=$("homePrimaryAction");
+if(plan&&currentRow){
+  if(panelTitle)panelTitle.textContent="La preparazione è in corso";
+  if(panelCopy)panelCopy.textContent="Settimana "+currentWeek+" · "+currentRow.phase+". "+currentRow.focus;
+  if(action)action.textContent="Apri il programma →";
+}else{
+  if(panelTitle)panelTitle.textContent=settings?"Obiettivo impostato":"Da dove vuoi iniziare?";
+  if(panelCopy)panelCopy.textContent=settings?"La gara è selezionata. Completa i dati di partenza e genera la tua tabella di preparazione.":"Imposta una gara per costruire la tua preparazione, oppure registra la tua prima attività.";
+  if(action)action.textContent=settings?"Completa il programma →":"＋ Imposta una gara";
+}
+}
+function days(){renderHome()}
 async function refresh(){const a=await all();$("sessions").textContent=a.length;$("totalActivities").textContent=a.length;const km=a.reduce((s,x)=>s+(Number(x.distance)||0),0);$("totalKm").textContent=km.toFixed(1);const monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);monday.setHours(0,0,0,0);const weekly=a.filter(x=>new Date(x.date+"T12:00:00")>=monday).reduce((s,x)=>s+(Number(x.distance)||0),0);$("kms").textContent=weekly.toFixed(1);$("lastRun").textContent=a[0]?.date||"—";$("workouts").innerHTML=a.map(x=>'<div class="entry"><strong>'+esc(x.type)+' · '+esc(x.date)+'</strong><p>'+(x.distance?Number(x.distance).toFixed(2)+' km · ':'')+esc(x.duration||"")+(x.hr?' · FC '+esc(x.hr):'')+'</p>'+(x.notes?'<p>'+esc(x.notes)+'</p>':'')+'</div>').join("")||'<p class="muted">Nessun allenamento registrato.</p>';$("history").innerHTML=a.slice(0,6).map(x=>'<div class="entry"><strong>'+esc(x.date)+' · '+esc(x.type)+'</strong><p>'+(x.distance||0)+' km</p></div>').join("")||'<p class="muted">Registra le prime attività per vedere i progressi.</p>'}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("date").value=new Date().toISOString().slice(0,10);
@@ -130,7 +168,7 @@ function initRacePlanner(){
   const form=$("racePlanForm");if(!form)return;
   const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");
   if(settings){
-    $("planRaceType").value=settings.raceType||"marathon";
+    $("planRaceType").value=settings.raceType||"";
     $("planRaceDate").value=settings.date||"";
     $("planLevel").value=settings.level||"recreational";
     $("planRunDays").value=String(settings.runDays||3);
@@ -147,7 +185,7 @@ function initRacePlanner(){
     e.preventDefault();
     try{
       const data={raceType:$("planRaceType").value,date:$("planRaceDate").value,level:$("planLevel").value,runDays:Number($("planRunDays").value),weeklyKm:Number($("planWeeklyKm").value),longRun:Number($("planLongRun").value||0),surface:$("planSurface").value,goal:$("planGoal").value,goalTime:$("planGoalTime").value.trim(),customDistance:$("planCustomDistance").value.trim()};
-      if(!data.date||!data.weeklyKm||data.weeklyKm<=0)throw new Error("Inserisci la data della gara e il volume medio attuale.");
+      if(!data.raceType)throw new Error("Seleziona prima il tipo di gara.");if(!data.date||!data.weeklyKm||data.weeklyKm<=0)throw new Error("Inserisci la data della gara e il volume medio attuale.");
       const plan=buildRacePlan(data);
       localStorage.setItem("coach-race-settings",JSON.stringify(data));
       localStorage.setItem("coach-race-plan",JSON.stringify(plan));
