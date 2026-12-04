@@ -128,39 +128,92 @@
     const library = await dependencies.allLibrary();
     list.innerHTML = currentResults.map((article, i) => makeCard(article, i, library)).join("");
   }
+  function abstractFromInvertedIndex(index) {
+    if (!index || typeof index !== "object") return "";
+    const words = [];
+    Object.entries(index).forEach(([word, positions]) => {
+      (positions || []).forEach((position) => { words[position] = word; });
+    });
+    return words.filter(Boolean).join(" ");
+  }
+  function mapOpenAlex(work) {
+    const authors = (work.authorships || []).map((a) => a.author?.display_name).filter(Boolean);
+    const doi = String(work.doi || "").replace(/^https?:\\/\\/doi\\.org\\//i, "");
+    const source = work.primary_location?.source?.display_name || work.host_venue?.display_name || "";
+    const abstractText = abstractFromInvertedIndex(work.abstract_inverted_index);
+    return {
+      title: work.title || "Titolo non disponibile",
+      authorString: authors.join(", "),
+      pubYear: work.publication_year || "",
+      firstPublicationDate: work.publication_date || "",
+      journalTitle: source,
+      doi,
+      pmid: work.ids?.pmid ? String(work.ids.pmid).split("/").pop() : "",
+      pmcid: work.ids?.pmcid ? String(work.ids.pmcid).split("/").pop() : "",
+      abstractText,
+      pubTypeList: work.type ? [work.type] : [],
+      openAlexId: work.id || "",
+      sourceDatabase: "OpenAlex"
+    };
+  }
   async function search() {
     const queryInput = $("researchQuery");
     const status = $("researchStatus");
     const list = $("researchResults");
-    const raw = queryInput.value.trim().replace(/[\r\n]+/g, " ");
+    const raw = queryInput.value.trim().replace(/[\\r\\n]+/g, " ");
     if (raw.length < 3) { status.textContent = "Inserisci almeno 3 caratteri per avviare la ricerca."; return; }
-    status.textContent = "Ricerca in corso su Europe PMC…";
+    status.textContent = "Ricerca in corso su Europe PMC e OpenAlex…";
     list.innerHTML = "";
     const yearRange = Number($("researchYears").value || 5);
     const currentYear = new Date().getFullYear();
     const fromYear = yearRange === 0 ? 1900 : Math.max(1900, currentYear - yearRange + 1);
     const apiQuery = "(" + raw + ") AND PUB_YEAR:[" + fromYear + " TO " + currentYear + "] sort_date:y";
-    const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
-    url.searchParams.set("query", apiQuery);
-    url.searchParams.set("format", "json");
-    url.searchParams.set("resultType", "core");
-    url.searchParams.set("pageSize", "25");
-    url.searchParams.set("synonym", "true");
-    try {
-      const response = await fetch(url.toString(), { headers: { "Accept": "application/json" } });
-      if (!response.ok) throw new Error("Risposta HTTP " + response.status);
-      const data = await response.json();
-      currentResults = (data.resultList && data.resultList.result) || [];
-      await renderResults();
-      status.textContent = currentResults.length
-        ? "Trovate " + (data.hitCount || currentResults.length) + " pubblicazioni; mostrate le prime " + currentResults.length + ". Confronto completato con la libreria locale."
-        : "Nessuna pubblicazione trovata. Prova con parole chiave più semplici o amplia il periodo.";
-    } catch (error) {
+    const epmcUrl = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
+    epmcUrl.searchParams.set("query", apiQuery);
+    epmcUrl.searchParams.set("format", "json");
+    epmcUrl.searchParams.set("resultType", "core");
+    epmcUrl.searchParams.set("pageSize", "25");
+    epmcUrl.searchParams.set("synonym", "true");
+    const openAlexUrl = new URL("https://api.openalex.org/works");
+    openAlexUrl.searchParams.set("search", raw);
+    openAlexUrl.searchParams.set("per-page", "25");
+    openAlexUrl.searchParams.set("sort", "relevance_score:desc");
+    openAlexUrl.searchParams.set("select", "id,doi,title,publication_year,publication_date,authorships,primary_location,host_venue,abstract_inverted_index,type,ids");
+    if (yearRange !== 0) openAlexUrl.searchParams.set("filter", "from_publication_date:" + fromYear + "-01-01,to_publication_date:" + currentYear + "-12-31");
+    const results = await Promise.allSettled([
+      fetch(epmcUrl.toString(), { headers: { "Accept": "application/json" } }).then((response) => {
+        if (!response.ok) throw new Error("Europe PMC HTTP " + response.status);
+        return response.json();
+      }),
+      fetch(openAlexUrl.toString(), { headers: { "Accept": "application/json" } }).then((response) => {
+        if (!response.ok) throw new Error("OpenAlex HTTP " + response.status);
+        return response.json();
+      })
+    ]);
+    const epmc = results[0].status === "fulfilled" ? results[0].value : null;
+    const openAlex = results[1].status === "fulfilled" ? results[1].value : null;
+    const epmcItems = (epmc?.resultList?.result || []).map((item) => ({ ...item, sourceDatabase: "Europe PMC" }));
+    const openAlexItems = (openAlex?.results || []).map(mapOpenAlex);
+    const merged = [];
+    const seen = new Set();
+    [...epmcItems, ...openAlexItems].forEach((item) => {
+      const key = normDoi(item.doi) || (item.pmid ? "pmid:" + item.pmid : "") || String(item.title || "").toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      merged.push(item);
+    });
+    currentResults = merged.slice(0, 40);
+    await renderResults();
+    if (!epmc && !openAlex) {
       currentResults = [];
-      status.textContent = "La ricerca diretta non è riuscita da questo browser. Puoi aprire la stessa ricerca su Europe PMC e consultare i risultati online.";
-      const fallback = "https://europepmc.org/search?query=" + encodeURIComponent(apiQuery);
-      list.innerHTML = '<a class="research-fallback" href="' + esc(fallback) + '" target="_blank" rel="noopener">Apri la ricerca su Europe PMC ↗</a><p class="research-warning-note">Il confronto automatico sarà disponibile quando il browser consentirà la connessione diretta alla banca dati.</p>';
+      status.textContent = "Le banche dati non sono raggiungibili da questo browser. Puoi comunque aprire la ricerca web esterna.";
+      const fallback = "https://www.google.com/search?q=" + encodeURIComponent(raw + " running training research study");
+      list.innerHTML = '<a class="research-fallback" href="' + esc(fallback) + '" target="_blank" rel="noopener">Cerca sul web ↗</a>';
+      return;
     }
+    const total = (Number(epmc?.hitCount) || 0) + (Number(openAlex?.meta?.count) || 0);
+    const sources = [epmc ? "Europe PMC" : "", openAlex ? "OpenAlex" : ""].filter(Boolean).join(" e ");
+    status.textContent = "Trovati circa " + total.toLocaleString("it-IT") + " risultati nelle banche dati (" + sources + "); mostrati fino a " + currentResults.length + " risultati unificati e confrontati con la libreria locale. OpenAlex amplia la ricerca anche a parole chiave e pubblicazioni in più lingue.";
   }
   function makeStudy(article) {
     const year = articleYear(article);
