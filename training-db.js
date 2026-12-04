@@ -84,5 +84,5 @@
     {id:"db-method-beginner",kind:"method",category:"Preparazione gara",title:"Avviamento / ritorno alla corsa",level:"Principiante / rientro",summary:"Costruisce abitudine, tolleranza e continuità prima di aggiungere sedute impegnative.",structure:"Alternanza corsa-cammino se necessaria; uscite facili; giorni di recupero; aumento della durata solo dopo buona tolleranza.",adaptation:"Non usare regole fisse di aumento percentuale. Dolore persistente, peggioramento o sintomi richiedono stop e valutazione professionale.",sourceIds:["S08","S09"],tags:"principiante beginner run walk rientro"}
   ];
 
-  window.TRAINING_DATABASE = {version:1,updatedAt:"2026-12-04",sources:sources,races:races,items:items};
+  window.TRAINING_DATABASE = {version:1,updatedAt:"2026-12-04",sources:sources,races:races,items:items.concat(methods)};
 })();
