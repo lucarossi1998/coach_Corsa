@@ -36,7 +36,7 @@ function renderTrainingDatabase(){
   const profiles=$("trainingRaceProfiles");
   if(profiles)profiles.innerHTML=db.races.map(r=>'<article class="race-profile"><strong>'+esc(r.label)+'</strong><p>'+esc(r.focus)+'</p><small>'+esc(r.family)+'</small></article>').join("");
   const sources=$("trainingSources");
-  if(sources)sources.innerHTML=db.sources.map(s=>'<article class="source-record"><strong>'+esc(s.authors||"Autori non indicati")+(s.year?" · "+esc(s.year):"")+'</strong><p>'+esc(s.title)+'</p><small>'+esc(s.type)+' · '+esc(s.supports)+'</small><p class="muted">Limite: '+esc(s.limit)+'</p><a href="'+esc(s.url)+'" target="_blank" rel="noopener">Consulta la fonte ↗</a></article>').join("");
+  if(sources)sources.innerHTML=db.sources.map(s=>'<article class="source-record"><strong>'+esc(s.authors||"Autori non indicati")+(s.year?" · "+esc(s.year):"")+'</strong><p>'+esc(s.title)+'</p><small>'+esc(s.type)+' · '+esc(s.supports)+'</small><p><strong>Qualità/trasferibilità:</strong> '+esc(s.evidenceLevel||"Non classificata")+'</p><p class="muted">Limite: '+esc(s.limit)+'</p><a href="'+esc(s.url)+'" target="_blank" rel="noopener">Consulta la fonte ↗</a></article>').join("");
 }
 function phaseForWeek(index,total,profile){
   const taper=Math.min(profile.taper||1,total>8?Math.max(1,Math.min(3,profile.taper||1)):1);
