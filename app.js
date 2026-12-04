@@ -4,10 +4,10 @@ function readAll(store){return new Promise((ok,no)=>{const r=db.transaction(stor
 function writeItem(store,x){return new Promise((ok,no)=>{const r=db.transaction(store,"readwrite").objectStore(store).put(x);r.onsuccess=()=>ok();r.onerror=()=>no(r.error)})}
 function all(){return readAll(STORE).then(a=>a.sort((x,y)=>y.date.localeCompare(x.date)))}
 function allLibrary(){return readAll(LIBRARY_STORE).then(a=>a.sort((x,y)=>x.title.localeCompare(y.title,"it")))}
-async function seedLibrary(){const current=await allLibrary(),ids=new Set(current.map(x=>x.id));for(const item of (window.STARTER_LIBRARY||[])){if(!ids.has(item.id))await writeItem(LIBRARY_STORE,{...item,builtin:true,createdAt:new Date().toISOString()})}}
+async function seedLibrary(){const current=await allLibrary(),ids=new Set(current.map(x=>x.id));const starter=[...(window.STARTER_LIBRARY||[]),...((window.TRAINING_DATABASE&&window.TRAINING_DATABASE.items)||[])];for(const item of starter){if(!ids.has(item.id)){await writeItem(LIBRARY_STORE,{...item,builtin:true,createdAt:new Date().toISOString()});ids.add(item.id)}}}
 function nav(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("selected",x.dataset.go===id));window.scrollTo(0,0);if(id==="libreria")renderLibrary()}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
-function days(){const d=Math.ceil((new Date("2027-04-18T00:00:00")-new Date())/86400000);$("days").textContent=Math.max(0,d)}
+function days(){const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");const target=settings&&settings.date?new Date(settings.date+"T00:00:00"):new Date("2027-04-18T00:00:00");const d=Math.ceil((target-new Date())/86400000);$("days").textContent=Number.isFinite(d)?Math.max(0,d):"—"}
 async function refresh(){const a=await all();$("sessions").textContent=a.length;$("totalActivities").textContent=a.length;const km=a.reduce((s,x)=>s+(Number(x.distance)||0),0);$("totalKm").textContent=km.toFixed(1);const monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);monday.setHours(0,0,0,0);const weekly=a.filter(x=>new Date(x.date+"T12:00:00")>=monday).reduce((s,x)=>s+(Number(x.distance)||0),0);$("kms").textContent=weekly.toFixed(1);$("lastRun").textContent=a[0]?.date||"—";$("workouts").innerHTML=a.map(x=>'<div class="entry"><strong>'+esc(x.type)+' · '+esc(x.date)+'</strong><p>'+(x.distance?Number(x.distance).toFixed(2)+' km · ':'')+esc(x.duration||"")+(x.hr?' · FC '+esc(x.hr):'')+'</p>'+(x.notes?'<p>'+esc(x.notes)+'</p>':'')+'</div>').join("")||'<p class="muted">Nessun allenamento registrato.</p>';$("history").innerHTML=a.slice(0,6).map(x=>'<div class="entry"><strong>'+esc(x.date)+' · '+esc(x.type)+'</strong><p>'+(x.distance||0)+' km</p></div>').join("")||'<p class="muted">Registra le prime attività per vedere i progressi.</p>'}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("date").value=new Date().toISOString().slice(0,10);
@@ -22,9 +22,136 @@ function renderCard(item){
 const source=item.sourceUrl?'<div class="source-line">Riferimento: '+esc(item.sourceTitle||"Fonte esterna")+' · <a href="'+esc(item.sourceUrl)+'" target="_blank" rel="noopener">Apri fonte</a></div>':(item.sourceTitle?'<div class="source-line">Fonte: '+esc(item.sourceTitle)+'</div>':'<div class="source-line">Elemento personale · nessuna fonte indicata</div>');
 const history=[...(item.relatedSources||[]).map(x=>({...x,historyLabel:"Fonte aggiuntiva"})),...(item.previousSources||[]).map(x=>({...x,historyLabel:"Riferimento precedente"}))];
 const sourceHistory=history.length?'<div class="source-history"><strong>Cronologia fonti</strong>'+history.map(x=>'<p><span>'+esc(x.historyLabel)+'</span>: '+esc(x.title||"Fonte senza titolo")+(x.year?' · '+esc(x.year):'')+(x.url?' · <a href="'+esc(x.url)+'" target="_blank" rel="noopener">Apri</a>':'')+'</p>').join("")+'</div>':'';
-const updateNote=item.referenceUpdateNote?'<p class="reference-update-note">'+esc(item.referenceUpdateNote)+'</p>':'';
+const sourceRefs=(item.sourceIds||[]).map(id=>(window.TRAINING_DATABASE?.sources||[]).find(s=>s.id===id)).filter(Boolean);const evidenceRefs=sourceRefs.length?'<div class="source-history"><strong>Riferimenti della banca dati</strong>'+sourceRefs.map(s=>'<p><span>'+esc(s.authors||"Autori non indicati")+(s.year?" · "+esc(s.year):"")+': </span>'+esc(s.title)+' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener">Apri fonte</a></p>').join("")+'</div>':"";\nconst updateNote=item.referenceUpdateNote?'<p class="reference-update-note">'+esc(item.referenceUpdateNote)+'</p>':'';
 const summaryEditor=item.kind==="research"?'<details class="scientific-summary-editor"><summary>Riassunto scientifico in italiano</summary>'+(item.scientificSummary?'<div class="scientific-summary-text">'+esc(item.scientificSummary).replace(/\n/g,"<br>")+'</div>':'<p class="muted">Nessun riassunto salvato. Prepara la richiesta dalla ricerca, chiedi a ChatGPT il riassunto e incolla qui il risultato.</p>')+'<label>Incolla o aggiorna il riassunto<textarea data-summary-input="'+esc(item.id)+'" placeholder="Incolla qui il riassunto scientifico generato in ChatGPT…">'+esc(item.scientificSummary||"")+'</textarea></label><button type="button" class="save-scientific-summary" data-save-summary="'+esc(item.id)+'">Salva riassunto</button></details>':'';
-return '<article class="library-card"><div class="library-card-top"><span class="kind-label">'+(item.kind==="method"?"METODOLOGIA / PROGRAMMA":item.kind==="research"?"STUDIO / PUBBLICAZIONE":"ALLENAMENTO SINGOLO")+'</span><span class="level-label">'+esc(item.level||"Da personalizzare")+'</span></div><h3>'+esc(item.title)+'</h3><div class="source-line">'+esc(item.category||"Senza categoria")+(item.sourceYear?' · '+esc(item.sourceYear):'')+'</div><p>'+esc(item.summary||"")+'</p>'+summaryEditor+'<details><summary>Struttura e adattamento</summary><p><strong>Struttura / contenuto</strong><br>'+esc(item.structure||"Non specificato.")+'</p><p><strong>Note di adattamento</strong><br>'+esc(item.adaptation||"Da definire in base all'atleta.")+'</p>'+source+updateNote+sourceHistory+'</details><div class="card-actions">'+(item.kind==="research"?'':'<button data-insert-library="'+esc(item.id)+'">＋ Nel programma</button>')+'<a class="search-link" href="'+googleSearchUrl(item)+'" target="_blank" rel="noopener">Cerca online ↗</a></div></article>'
+return '<article class="library-card"><div class="library-card-top"><span class="kind-label">'+(item.kind==="method"?"METODOLOGIA / PROGRAMMA":item.kind==="research"?"STUDIO / PUBBLICAZIONE":"ALLENAMENTO SINGOLO")+'</span><span class="level-label">'+esc(item.level||"Da personalizzare")+'</span></div><h3>'+esc(item.title)+'</h3><div class="source-line">'+esc(item.category||"Senza categoria")+(item.sourceYear?' · '+esc(item.sourceYear):'')+'</div><p>'+esc(item.summary||"")+'</p>'+summaryEditor+'<details><summary>Struttura e adattamento</summary><p><strong>Struttura / contenuto</strong><br>'+esc(item.structure||"Non specificato.")+'</p><p><strong>Note di adattamento</strong><br>'+esc(item.adaptation||"Da definire in base all'atleta.")+'</p>'+source+evidenceRefs+updateNote+sourceHistory+'</details><div class="card-actions">'+(item.kind==="research"?'':'<button data-insert-library="'+esc(item.id)+'">＋ Nel programma</button>')+'<a class="search-link" href="'+googleSearchUrl(item)+'" target="_blank" rel="noopener">Cerca online ↗</a></div></article>'
+}
+
+function renderTrainingDatabase(){
+  const db=window.TRAINING_DATABASE;
+  if(!db)return;
+  const count=$("trainingSourceCount");
+  if(count)count.textContent=db.items.length+" schede tecniche · "+db.races.length+" profili gara · "+db.sources.length+" riferimenti bibliografici";
+  const profiles=$("trainingRaceProfiles");
+  if(profiles)profiles.innerHTML=db.races.map(r=>'<article class="race-profile"><strong>'+esc(r.label)+'</strong><p>'+esc(r.focus)+'</p><small>'+esc(r.family)+'</small></article>').join("");
+  const sources=$("trainingSources");
+  if(sources)sources.innerHTML=db.sources.map(s=>'<article class="source-record"><strong>'+esc(s.authors||"Autori non indicati")+(s.year?" · "+esc(s.year):"")+'</strong><p>'+esc(s.title)+'</p><small>'+esc(s.type)+' · '+esc(s.supports)+'</small><p class="muted">Limite: '+esc(s.limit)+'</p><a href="'+esc(s.url)+'" target="_blank" rel="noopener">Consulta la fonte ↗</a></article>').join("");
+}
+function phaseForWeek(index,total,profile){
+  const taper=Math.min(profile.taper||1,total>8?Math.max(1,Math.min(3,profile.taper||1)):1);
+  const prep=total-taper;
+  if(index>prep)return "Taper / scarico pre-gara";
+  if(prep<5)return "Specificità e mantenimento";
+  let base=Math.max(1,Math.round(prep*(profile.family==="pista"||profile.family==="mezzofondo"?0.25:0.30)));
+  let build=Math.max(1,Math.round(prep*0.34));
+  if(base+build>=prep)build=Math.max(1,prep-base-1);
+  if(index<=base)return "Preparazione generale";
+  if(index<=base+build)return "Sviluppo";
+  return "Preparazione specifica";
+}
+function volumeFactor(index,total,phase,level){
+  if(phase.indexOf("Taper")===0){
+    const left=total-index+1;
+    if(left===1)return 0.60;
+    if(left===2)return 0.80;
+    if(left===3)return 0.90;
+    return 1;
+  }
+  const step={beginner:0.012,recreational:0.02,intermediate:0.025,advanced:0.03}[level]||0.02;
+  const cap={beginner:1.05,recreational:1.09,intermediate:1.13,advanced:1.16}[level]||1.09;
+  let factor=Math.min(cap,1+Math.floor((index-1)/4)*step);
+  if(index%4===0)factor*=0.93;
+  return factor;
+}
+function weeklyFocus(phase,profile){
+  if(phase==="Preparazione generale")return "Costruire continuità, corsa facile, tecnica e forza generale. Una sola seduta qualitativa leggera se già tollerata.";
+  if(phase==="Sviluppo")return "Sviluppare le qualità prioritarie della gara, mantenendo la maggior parte del lavoro facile e giorni di recupero.";
+  if(phase==="Preparazione specifica")return "Aumentare gradualmente la specificità del ritmo, della durata o del terreno gara, senza sommare tutte le sedute impegnative.";
+  if(phase.indexOf("Taper")===0)return "Ridurre il volume, conservare brevi richiami di intensità e arrivare freschi. Evitare sedute nuove o prove massimali.";
+  return "Consolidare la condizione e la specificità disponibile; non tentare di recuperare in poche settimane tutta la preparazione mancante.";
+}
+function buildRacePlan(data){
+  const db=window.TRAINING_DATABASE;
+  const profile=db.races.find(x=>x.id===data.raceType)||db.races.find(x=>x.id==="custom");
+  const today=new Date();today.setHours(0,0,0,0);
+  const raceDate=new Date(data.date+"T00:00:00");
+  if(!Number.isFinite(raceDate.getTime())||raceDate<=today)throw new Error("Inserisci una data futura.");
+  const total=Math.ceil((raceDate-today)/604800000);
+  if(total<2)throw new Error("Mancano meno di due settimane: serve un piano di mantenimento e gestione gara individuale.");
+  const weeks=Math.min(total,36);
+  const runDays=Number(data.runDays),level=data.level,weeklyKm=Number(data.weeklyKm);
+  const warnings=[];
+  if(total>36)warnings.push("La gara è tra più di 36 settimane: la tabella mostra il primo blocco di 36 settimane e andrà aggiornata periodicamente.");
+  if(total<8)warnings.push("Tempo di preparazione breve: la tabella non può sostituire la base che manca. Evita aumenti rapidi e valuta realisticamente l'obiettivo.");
+  if(runDays<=2&&["half","marathon","trail-ultra","ultra-road"].includes(data.raceType))warnings.push("Con 2 sole uscite settimanali la preparazione per questa distanza è molto limitata: la tabella è una bozza minima, non un modello ottimale.");
+  if(level==="beginner"&&["marathon","trail-ultra","ultra-road"].includes(data.raceType))warnings.push("Principiante e gara di lunga/ultra distanza: prima di avviare un piano specifico serve verificare esperienza, salute, continuità e adeguatezza della gara.");
+  if(data.surface==="trail"&&!["trail-short","trail-ultra"].includes(data.raceType))warnings.push("Hai selezionato terreno trail: sostituisci progressivamente parte delle sedute su strada con terreno, salita e discesa simili alla gara.");
+  if(Number(data.longRun)>0&&["marathon","trail-ultra","ultra-road"].includes(data.raceType)&&Number(data.longRun)<14)warnings.push("Il lungo attuale è ancora contenuto rispetto alla gara scelta: non saltare la costruzione di base e non forzare la progressione dei lunghi.");
+  const rows=[];
+  for(let i=1;i<=weeks;i++){
+    const phase=phaseForWeek(i,weeks,profile);
+    const phaseKey=phase.indexOf("Taper")===0?"taper":phase==="Preparazione generale"?"base":phase==="Sviluppo"?"build":"specific";
+    const quality=phaseKey==="base"?"Tecnica, allunghi o variazioni controllate":phaseKey==="build"?profile.key1:profile.key2;
+    const specific=phaseKey==="base"?"Fondo facile e continuità":phaseKey==="build"?"Secondo stimolo solo se livello e recupero lo consentono":profile.key2;
+    const isShort=["sprint","400","800","1500","3000-5000","10k"].includes(data.raceType);
+    let pattern="";
+    if(runDays===2)pattern="2 sedute: 1 lavoro prioritario adattato + 1 seduta aerobica/specifica. Recupero ampio tra le due.";
+    else if(runDays===3)pattern="3 sedute: 1 lavoro prioritario + 1 corsa facile/tecnica + 1 seduta lunga o specifica.";
+    else if(runDays===4)pattern="4 sedute: 1 lavoro prioritario + 2 facili/tecnica + 1 lungo o specifico. Secondo lavoro intenso solo per atleti preparati.";
+    else if(runDays>=5)pattern=runDays+" sedute: 1–2 lavori chiave distanziati + corse facili/rigeneranti + seduta lunga o specifica. Non rendere impegnative tutte le uscite.";
+    if(level==="beginner"&&runDays>=4)pattern+=" Preferire inizialmente una sola seduta qualitativa.";
+    if(isShort)pattern=pattern.replace("lungo","fondo aerobico di supporto");
+    if(["sprint","400"].includes(data.raceType))pattern+=" Dare priorità a qualità tecnica e recupero completo, non al chilometraggio.";
+    if(data.raceType==="trail-ultra"||data.raceType==="ultra-road")pattern+=" Per i lunghi registrare anche durata e, se trail, dislivello.";
+    const factor=volumeFactor(i,weeks,phase,level);
+    const km=Math.round(weeklyKm*factor*10)/10;
+    const volumeLabel=(phase.indexOf("Taper")===0?"circa ":"")+(km.toLocaleString("it-IT")+" km");
+    const strength=profile.strength;
+    const recovery="Almeno 1 giorno di recupero completo o attività alternativa facile; separare le sedute chiave.";
+    rows.push({week:i,phase,focus:weeklyFocus(phase,profile),pattern,quality,specific,long:profile.long,strength,recovery,km:volumeLabel,factor});
+  }
+  return {createdAt:new Date().toISOString(),raceType:data.raceType,raceLabel:profile.label,customDistance:data.customDistance||"",date:data.date,level:data.level,runDays:data.runDays,weeklyKm:data.weeklyKm,longRun:data.longRun,surface:data.surface,goal:data.goal,goalTime:data.goalTime||"",weeks:total,shownWeeks:weeks,warnings,rows,profileNotes:profile.notes};
+}
+function renderRacePlan(plan){
+  const root=$("planGenerated");if(!root)return;
+  if(!plan){root.innerHTML="";return;}
+  const warnings=(plan.warnings||[]).map(w=>'<li>'+esc(w)+'</li>').join("");
+  root.innerHTML='<div class="generated-plan-head"><div><span class="kind-label">BOZZA DI PREPARAZIONE</span><h3>'+esc(plan.raceLabel)+'</h3><p>Gara: '+esc(plan.date)+' · '+esc(plan.shownWeeks)+' settimane'+(plan.goalTime?' · Obiettivo: '+esc(plan.goalTime):"")+'</p></div><button type="button" class="secondary" id="removeRacePlan">Rimuovi tabella</button></div>'+
+  (warnings?'<div class="planner-warnings"><strong>Attenzioni da verificare</strong><ul>'+warnings+'</ul></div>':"")+
+  '<p class="database-note">Volume settimanale indicativo calcolato dal volume medio inserito. La curva non applica la regola del 10%: la progressione reale va corretta usando diario, risposta individuale, recupero e sintomi.</p>'+
+  '<div class="plan-table-wrap"><table class="plan-table"><thead><tr><th>Settimana</th><th>Fase e obiettivo</th><th>Volume indicativo</th><th>Struttura settimanale</th><th>Seduta prioritaria</th><th>Specificità / lungo</th><th>Forza e recupero</th></tr></thead><tbody>'+
+  plan.rows.map(r=>'<tr><td><strong>W'+r.week+'</strong></td><td><strong>'+esc(r.phase)+'</strong><p>'+esc(r.focus)+'</p></td><td><strong>'+esc(r.km)+'</strong></td><td>'+esc(r.pattern)+'</td><td>'+esc(r.quality)+'</td><td>'+esc(r.long)+'</td><td>'+esc(r.strength)+'<p>'+esc(r.recovery)+'</p></td></tr>').join("")+
+  '</tbody></table></div><p class="profile-note">'+esc(plan.profileNotes)+'</p><p class="muted">La tabella è una base di lavoro e non assegna ritmi o carichi massimali senza test e storico adeguati. L'ultima settimana termina con la gara; il piano va rivisto se cambiano disponibilità, salute o carico tollerato.</p>';
+  $("removeRacePlan")?.addEventListener("click",()=>{localStorage.removeItem("coach-race-plan");localStorage.removeItem("coach-race-settings");renderRacePlan(null);days();$("planBuilderStatus").textContent="Tabella rimossa. Le note del programma e il diario non sono stati modificati."});
+}
+function initRacePlanner(){
+  const form=$("racePlanForm");if(!form)return;
+  const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");
+  if(settings){
+    $("planRaceType").value=settings.raceType||"marathon";
+    $("planRaceDate").value=settings.date||"";
+    $("planLevel").value=settings.level||"recreational";
+    $("planRunDays").value=String(settings.runDays||3);
+    $("planWeeklyKm").value=settings.weeklyKm||"";
+    $("planLongRun").value=settings.longRun||"";
+    $("planSurface").value=settings.surface||"road";
+    $("planGoal").value=settings.goal||"finish";
+    $("planGoalTime").value=settings.goalTime||"";
+  }
+  const saved=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+  if(saved)renderRacePlan(saved);
+  form.addEventListener("submit",e=>{
+    e.preventDefault();
+    try{
+      const data={raceType:$("planRaceType").value,date:$("planRaceDate").value,level:$("planLevel").value,runDays:Number($("planRunDays").value),weeklyKm:Number($("planWeeklyKm").value),longRun:Number($("planLongRun").value||0),surface:$("planSurface").value,goal:$("planGoal").value,goalTime:$("planGoalTime").value.trim()};
+      if(!data.date||!data.weeklyKm||data.weeklyKm<=0)throw new Error("Inserisci la data della gara e il volume medio attuale.");
+      const plan=buildRacePlan(data);
+      localStorage.setItem("coach-race-settings",JSON.stringify(data));
+      localStorage.setItem("coach-race-plan",JSON.stringify(plan));
+      renderRacePlan(plan);days();
+      $("planBuilderStatus").textContent="Bozza generata e salvata su questo dispositivo. Controlla attentamente le avvertenze prima di utilizzarla.";
+    }catch(error){$("planBuilderStatus").textContent=error.message}
+  });
 }
 async function renderLibrary(){const items=await allLibrary(),term=($("librarySearch").value||"").trim().toLowerCase(),cat=$("libraryCategory").value;const filtered=items.filter(x=>(libraryKind==="all"||x.kind===libraryKind)&&(cat==="all"||x.category===cat)&&(!term||[x.title,x.category,x.summary,x.structure,x.adaptation,x.tags].join(" ").toLowerCase().includes(term)));$("libraryCount").textContent=items.length+" ELEMENTI";$("libraryList").innerHTML=filtered.map(renderCard).join("")||'<div class="empty-library">Nessun elemento trovato. Prova a cambiare ricerca o categoria.</div>';const cats=[...new Set(items.map(x=>x.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"it"));const previous=$("libraryCategory").value;$("libraryCategory").innerHTML='<option value="all">Tutte le categorie</option>'+cats.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join("");$("libraryCategory").value=cats.includes(previous)?previous:"all"}
 document.querySelectorAll("[data-library-kind]").forEach(b=>b.addEventListener("click",()=>{libraryKind=b.dataset.libraryKind;document.querySelectorAll("[data-library-kind]").forEach(x=>x.classList.toggle("selected",x===b));renderLibrary()}));
@@ -32,8 +159,8 @@ $("librarySearch").addEventListener("input",renderLibrary);$("libraryCategory").
 $("libraryList").addEventListener("click",async e=>{const save=e.target.closest("[data-save-summary]");if(save){const item=(await allLibrary()).find(x=>x.id===save.dataset.saveSummary);const field=$("libraryList").querySelector('[data-summary-input="'+CSS.escape(save.dataset.saveSummary)+'"]');if(!item||!field)return;item.scientificSummary=field.value.trim();item.scientificSummaryUpdatedAt=new Date().toISOString();await writeItem(LIBRARY_STORE,item);await renderLibrary();return}const insert=e.target.closest("[data-insert-library]");if(insert){const item=(await allLibrary()).find(x=>x.id===insert.dataset.insertLibrary);if(item)addToPlan(item)}});
 $("libraryForm").addEventListener("submit",async e=>{e.preventDefault();const title=$("newLibraryTitle").value.trim();const url=$("newLibraryUrl").value.trim();if(url&&!/^https?:\/\//i.test(url)){alert("Il link deve iniziare con http:// o https://");return}const item={id:"custom-"+crypto.randomUUID(),kind:$("newLibraryKind").value,category:$("newLibraryCategory").value.trim(),title,level:"Elemento personale",summary:$("newLibrarySummary").value.trim(),structure:$("newLibraryStructure").value.trim(),adaptation:$("newLibraryAdaptation").value.trim(),sourceTitle:$("newLibrarySource").value.trim(),sourceUrl:url,tags:"personale",builtin:false,createdAt:new Date().toISOString()};await writeItem(LIBRARY_STORE,item);e.target.reset();$("librarySearch").value="";$("libraryCategory").value="all";libraryKind="all";document.querySelectorAll("[data-library-kind]").forEach(x=>x.classList.toggle("selected",x.dataset.libraryKind==="all"));await renderLibrary();$("add-library")?.removeAttribute("open")});
 $("savePlan").onclick=()=>{localStorage.setItem("rm-plan",$("planText").value);$("planStatus").textContent="Programma salvato su questo dispositivo."};
-$("exportBtn").onclick=async()=>{const data={app:"RIMINI MARATHON 2027",version:2,exportedAt:new Date().toISOString(),activities:await all(),library:await allLibrary(),plan:localStorage.getItem("rm-plan")||""};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rimini-marathon-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url)};
-$("importBtn").onclick=async()=>{const f=$("importFile").files[0];if(!f){$("dataStatus").textContent="Seleziona prima un file JSON.";return}try{const data=JSON.parse(await f.text());if(!Array.isArray(data.activities))throw Error("Formato non valido");const existing=new Set((await all()).map(x=>x.id));let n=0;for(const x of data.activities){if(x.id&&!existing.has(x.id)){await writeItem(STORE,x);n++}}const existingLib=new Set((await allLibrary()).map(x=>x.id));let m=0;if(Array.isArray(data.library)){for(const x of data.library){if(x.id&&!existingLib.has(x.id)){await writeItem(LIBRARY_STORE,x);m++}}}if(typeof data.plan==="string"&&!localStorage.getItem("rm-plan")){$("planText").value=data.plan;localStorage.setItem("rm-plan",data.plan)}await refresh();await renderLibrary();$("dataStatus").textContent="Importate "+n+" attività e "+m+" elementi della libreria nuovi."}catch(e){$("dataStatus").textContent="Impossibile importare: file non valido."}};
+$("exportBtn").onclick=async()=>{const data={app:"COACH CORSA",version:3,exportedAt:new Date().toISOString(),activities:await all(),library:await allLibrary(),plan:localStorage.getItem("rm-plan")||"",raceSettings:JSON.parse(localStorage.getItem("coach-race-settings")||"null"),generatedRacePlan:JSON.parse(localStorage.getItem("coach-race-plan")||"null")};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rimini-marathon-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url)};
+$("importBtn").onclick=async()=>{const f=$("importFile").files[0];if(!f){$("dataStatus").textContent="Seleziona prima un file JSON.";return}try{const data=JSON.parse(await f.text());if(!Array.isArray(data.activities))throw Error("Formato non valido");const existing=new Set((await all()).map(x=>x.id));let n=0;for(const x of data.activities){if(x.id&&!existing.has(x.id)){await writeItem(STORE,x);n++}}const existingLib=new Set((await allLibrary()).map(x=>x.id));let m=0;if(Array.isArray(data.library)){for(const x of data.library){if(x.id&&!existingLib.has(x.id)){await writeItem(LIBRARY_STORE,x);m++}}}if(typeof data.plan==="string"&&!localStorage.getItem("rm-plan")){$("planText").value=data.plan;localStorage.setItem("rm-plan",data.plan)}if(data.raceSettings)localStorage.setItem("coach-race-settings",JSON.stringify(data.raceSettings));if(data.generatedRacePlan)localStorage.setItem("coach-race-plan",JSON.stringify(data.generatedRacePlan));await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner();$("dataStatus").textContent="Importate "+n+" attività e "+m+" elementi della libreria nuovi."}catch(e){$("dataStatus").textContent="Impossibile importare: file non valido."}};
 $("planText").value=localStorage.getItem("rm-plan")||"";
-openDB().then(async()=>{await seedLibrary();if(window.ResearchIntelligence)window.ResearchIntelligence.init({allLibrary,writeItem,renderLibrary});days();await refresh();await renderLibrary()}).catch(e=>alert("Errore archivio locale: "+e));
+openDB().then(async()=>{await seedLibrary();days();await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner()}).catch(e=>alert("Errore archivio locale: "+e));
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
