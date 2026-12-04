@@ -109,7 +109,8 @@ function buildRacePlan(data){
     const volumeLabel=(phase.indexOf("Taper")===0?"circa ":"")+(km.toLocaleString("it-IT")+" km");
     const strength=profile.strength;
     const recovery="Almeno 1 giorno di recupero completo o attività alternativa facile; separare le sedute chiave.";
-    rows.push({week:i,phase,focus:weeklyFocus(phase,profile),pattern,quality,specific,long:profile.long,strength,recovery,km:volumeLabel,factor});
+    const longText=profile.long+(Number(data.longRun)>0?" Riferimento attuale inserito: "+data.longRun+" km.":"");
+    rows.push({week:i,phase,focus:weeklyFocus(phase,profile),pattern,quality,specific,long:longText,strength,recovery,km:volumeLabel,factor});
   }
   return {createdAt:new Date().toISOString(),raceType:data.raceType,raceLabel:profile.label+(data.raceType==="custom"&&data.customDistance?" · "+data.customDistance:""),customDistance:data.customDistance||"",date:data.date,level:data.level,runDays:data.runDays,weeklyKm:data.weeklyKm,longRun:data.longRun,surface:data.surface,goal:data.goal,goalTime:data.goalTime||"",weeks:total,shownWeeks:weeks,warnings,rows,profileNotes:profile.notes};
 }
@@ -117,7 +118,7 @@ function renderRacePlan(plan){
   const root=$("planGenerated");if(!root)return;
   if(!plan){root.innerHTML="";return;}
   const warnings=(plan.warnings||[]).map(w=>'<li>'+esc(w)+'</li>').join("");
-  root.innerHTML='<div class="generated-plan-head"><div><span class="kind-label">BOZZA DI PREPARAZIONE</span><h3>'+esc(plan.raceLabel)+'</h3><p>Gara: '+esc(plan.date)+' · '+esc(plan.shownWeeks)+' settimane'+(plan.goalTime?' · Obiettivo: '+esc(plan.goalTime):"")+'</p></div><button type="button" class="secondary" id="removeRacePlan">Rimuovi tabella</button></div>'+
+  root.innerHTML='<div class="generated-plan-head"><div><span class="kind-label">BOZZA DI PREPARAZIONE</span><h3>'+esc(plan.raceLabel)+'</h3><p>Gara: '+esc(plan.date)+' · '+esc(plan.surface)+' · '+esc(plan.runDays)+' uscite/settimana · base '+esc(plan.weeklyKm)+' km · '+esc(plan.shownWeeks)+' settimane mostrate'+(plan.goalTime?' · Tempo obiettivo: '+esc(plan.goalTime):"")+'</p></div><button type="button" class="secondary" id="removeRacePlan">Rimuovi tabella</button></div>'+
   (warnings?'<div class="planner-warnings"><strong>Attenzioni da verificare</strong><ul>'+warnings+'</ul></div>':"")+
   '<p class="database-note">Volume settimanale indicativo calcolato dal volume medio inserito. La curva non applica la regola del 10%: la progressione reale va corretta usando diario, risposta individuale, recupero e sintomi.</p>'+
   '<div class="plan-table-wrap"><table class="plan-table"><thead><tr><th>Settimana</th><th>Fase e obiettivo</th><th>Volume indicativo</th><th>Struttura settimanale</th><th>Seduta prioritaria</th><th>Specificità / lungo</th><th>Forza e recupero</th></tr></thead><tbody>'+
