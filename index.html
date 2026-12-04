@@ -23,10 +23,10 @@
 <p class="intro">Allenamenti singoli e metodologie di preparazione, con note di adattamento e fonti consultabili.</p>
 <div class="panel library-tools">
 <label>Cerca nella libreria<input id="librarySearch" type="search" placeholder="Es. soglia, lungo, norvegese…"></label>
-<div class="filter-row"><button class="filter-chip selected" data-library-kind="all">Tutto</button><button class="filter-chip" data-library-kind="workout">Allenamenti</button><button class="filter-chip" data-library-kind="method">Metodologie</button></div>
+<div class="filter-row"><button class="filter-chip selected" data-library-kind="all">Tutto</button><button class="filter-chip" data-library-kind="workout">Allenamenti</button><button class="filter-chip" data-library-kind="method">Metodologie</button><button class="filter-chip" data-library-kind="research">Studi</button></div>
 <label>Categoria<select id="libraryCategory"><option value="all">Tutte le categorie</option></select></label>
 </div>
-<div id="libraryList" class="library-list"></div>
+<section class="panel research-panel"><div class="research-heading"><div><h3>Ricerca scientifica</h3><p>Pubblicazioni recenti da Europe PMC, senza API AI e senza abbonamenti.</p></div><span class="research-provider">EUROPE PMC</span></div><form id="researchForm"><label>Argomento / parole chiave<input id="researchQuery" type="search" placeholder="Es. marathon training intensity distribution" autocomplete="off"></label><div class="research-search-row"><label>Periodo<select id="researchYears"><option value="5">Ultimi 5 anni</option><option value="3">Ultimi 3 anni</option><option value="10">Ultimi 10 anni</option><option value="0">Tutti gli anni</option></select></label><button class="primary" type="submit">Cerca pubblicazioni</button></div></form><p class="research-status" id="researchStatus" aria-live="polite">La ricerca parte solo quando premi il pulsante. Le pubblicazioni saranno confrontate con gli elementi già presenti nella libreria.</p><div id="researchResults" class="research-results"></div></section><div id="libraryList" class="library-list"></div>
 <details class="panel add-library" id="add-library">
 <summary>＋ Aggiungi un elemento personale</summary>
 <form id="libraryForm">
@@ -41,11 +41,11 @@
 <button class="primary" type="submit">Salva nella libreria</button>
 </form>
 </details>
-<div class="notice">La ricerca online apre risultati esterni: non importa automaticamente protocolli nell'archivio. Verifica la fonte, poi salva manualmente i contenuti pertinenti. Le schede iniziali sono strumenti informativi, non prescrizioni individuali.</div>
+<div class="notice">Il confronto automatico segnala duplicati e possibili aggiornamenti. Una data più recente non dimostra da sola che una ricerca precedente sia obsoleta: la sostituzione del riferimento richiede una tua scelta e conserva la fonte precedente. Le indicazioni di allenamento non vengono modificate automaticamente.</div>
 </section>
 <section id="progressi" class="view"><div class="section-head"><h2>Progressi</h2><span class="pill">RIEPILOGO</span></div><div class="stats"><article><small>KM TOTALI</small><strong id="totalKm">0</strong><span>Nel diario</span></article><article><small>ATTIVITÀ</small><strong id="totalActivities">0</strong><span>Registrate</span></article><article><small>ULTIMA USCITA</small><strong id="lastRun">—</strong><span>Data</span></article></div><div class="panel"><h3>Andamento</h3><p class="muted">I riepiloghi si aggiornano in base alle attività che registri.</p><div id="history"></div></div></section>
 <section id="dati" class="view"><div class="section-head"><h2>Dati e backup</h2><span class="pill">ARCHIVIO LOCALE</span></div><div class="panel"><h3>Esporta archivio</h3><p>Genera un file JSON con diario, programma e libreria personale, da salvare su File/iCloud Drive o inviare con AirDrop.</p><button class="primary" id="exportBtn">Esporta backup JSON</button></div><div class="panel"><h3>Importa archivio</h3><p>Seleziona un backup JSON. Attività ed elementi della libreria vengono uniti evitando duplicati.</p><input id="importFile" type="file" accept=".json,application/json"><button class="secondary" id="importBtn">Importa backup</button><p class="muted" id="dataStatus"></p></div><div class="notice">I dati rimangono su questo dispositivo. Il trasferimento su un altro dispositivo avviene tramite esportazione e importazione manuale (iCloud Drive o AirDrop).</div></section>
 </main>
 <nav class="tabbar"><button class="tab selected" data-go="home">⌂<small>Home</small></button><button class="tab" data-go="programma">▤<small>Programma</small></button><button class="tab" data-go="diario">＋<small>Diario</small></button><button class="tab" data-go="libreria">▦<small>Libreria</small></button><button class="tab" data-go="progressi">↗<small>Progressi</small></button><button class="tab" data-go="dati">☷<small>Dati</small></button></nav>
-<script src="./library.js"></script><script src="./app.js"></script>
+<script src="./library.js"></script><script src="./research.js"></script><script src="./app.js"></script>
 </body></html>
