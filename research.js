@@ -1,0 +1,246 @@
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let currentResults = [];
+  let dependencies = null;
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function cleanText(value) {
+    return String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function normDoi(value) {
+    return String(value || "").toLowerCase().trim().replace(/^https?:\/\/(dx\.)?doi\.org\//, "").replace(/^doi:\s*/, "");
+  }
+  function extractDoi(text) {
+    const match = String(text || "").match(/10\.\d{4,9}\/[^\s"'<>]+/i);
+    return match ? normDoi(match[0].replace(/[).,;]+$/, "")) : "";
+  }
+  function identifiers(record) {
+    const parts = [record.doi, record.sourceDoi, record.sourceUrl, record.sourceTitle];
+    (record.previousSources || []).forEach((s) => parts.push(s.doi, s.url, s.title));
+    (record.relatedSources || []).forEach((s) => parts.push(s.doi, s.url, s.title));
+    const doi = normDoi(record.doi || record.sourceDoi || parts.map(extractDoi).find(Boolean) || "");
+    const pmidMatch = parts.join(" ").match(/(?:pubmed\.ncbi\.nlm\.nih\.gov\/|article\/MED\/|PMID[:\s]+)(\d+)/i);
+    return { doi, pmid: String(record.pmid || record.sourcePmid || (pmidMatch ? pmidMatch[1] : "")) };
+  }
+  function yearOf(record) {
+    if (Number(record.sourceYear || record.pubYear)) return Number(record.sourceYear || record.pubYear);
+    const match = String(record.sourceTitle || "").match(/\b(19|20)\d{2}\b/);
+    return match ? Number(match[0]) : 0;
+  }
+  function words(value) {
+    const stop = new Set(("the and for with from that this these those into about using use based study studies article review systematic meta analysis training runner runners running endurance marathon performance effects effect intensity distribution in on of to a an or by as is are was were be its their at after before over under through between during delle della degli delle per con senza una uno il lo la gli le e di da in su che come nel nella alla alle ai agli dei del dell un uno una anche più meno").split(/\s+/));
+    return new Set(String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]{3,}/g)?.filter((w) => !stop.has(w)) || []);
+  }
+  function similarity(a, b) {
+    const aa = words(a), bb = words(b);
+    if (!aa.size || !bb.size) return { score: 0, common: 0 };
+    let common = 0;
+    aa.forEach((word) => { if (bb.has(word)) common++; });
+    return { score: common / Math.sqrt(aa.size * bb.size), common };
+  }
+  function articleUrl(article) {
+    if (article.doi) return "https://doi.org/" + encodeURI(article.doi);
+    if (article.pmid) return "https://europepmc.org/article/MED/" + encodeURIComponent(article.pmid);
+    if (article.pmcid) return "https://europepmc.org/articles/" + encodeURIComponent(article.pmcid);
+    return "https://europepmc.org/search?query=" + encodeURIComponent(article.title || "");
+  }
+  function articleYear(article) {
+    const match = String(article.firstPublicationDate || "").match(/(19|20)\d{2}/);
+    return Number(article.pubYear || (match && match[0]) || 0);
+  }
+  function citation(article) {
+    const author = String(article.authorString || "Autori non indicati").split(",")[0];
+    const year = articleYear(article);
+    const journal = article.journalTitle || article.journalInfo?.journal?.title || "Pubblicazione";
+    return [author, year || "", journal].filter(Boolean).join(" · ");
+  }
+  function isRetracted(article) {
+    return article.isRetracted === true || String(article.isRetracted || "").toLowerCase() === "y" || String(article.isRetracted || "").toLowerCase() === "true";
+  }
+  function classify(article, library) {
+    const ids = { doi: normDoi(article.doi), pmid: String(article.pmid || "") };
+    let exact = null, best = null, bestScore = 0;
+    const paperText = [article.title, article.abstractText].filter(Boolean).join(" ");
+    for (const item of library) {
+      const current = identifiers(item);
+      if ((ids.doi && current.doi && ids.doi === current.doi) || (ids.pmid && current.pmid && ids.pmid === current.pmid)) {
+        exact = item;
+        break;
+      }
+      const score = similarity(paperText, [item.title, item.category, item.summary, item.structure, item.tags, item.sourceTitle].join(" "));
+      if (score.common >= 2 && score.score > bestScore) { best = item; bestScore = score.score; }
+    }
+    const match = exact || (bestScore >= 0.16 ? best : null);
+    const newYear = articleYear(article);
+    const oldYear = match ? yearOf(match) : 0;
+    return {
+      exact,
+      match,
+      score: bestScore,
+      newer: Boolean(match && newYear && oldYear && newYear > oldYear),
+      noOldDate: Boolean(match && !oldYear),
+      retracted: isRetracted(article)
+    };
+  }
+  function makeCard(article, index, library) {
+    const status = classify(article, library);
+    let statusText = "NUOVO STUDIO";
+    let statusClass = "new";
+    if (status.retracted) { statusText = "RITRATTATO"; statusClass = "warning"; }
+    else if (status.exact) { statusText = "GIÀ PRESENTE"; statusClass = "duplicate"; }
+    else if (status.newer) { statusText = "POSSIBILE AGGIORNAMENTO"; statusClass = "update"; }
+    else if (status.match) { statusText = "TEMA COLLEGATO"; statusClass = "related"; }
+    const year = articleYear(article);
+    const abstract = cleanText(article.abstractText || "Abstract non disponibile.") ;
+    const abstractPreview = abstract.length > 420 ? abstract.slice(0, 420) + "…" : abstract;
+    const matchLine = status.match ? '<p class="research-match">Confrontato con: <strong>' + esc(status.match.title) + '</strong>' + (status.newer ? ' · pubblicazione più recente (' + year + ' vs ' + (yearOf(status.match) || "anno non rilevato") + ')' : '') + '</p>' : "";
+    let actions = "";
+    if (!status.retracted && !status.exact) {
+      actions += '<button type="button" data-research-action="save" data-research-index="' + index + '">＋ Salva come studio</button>';
+      if (status.match && status.newer) {
+        actions += '<button type="button" data-research-action="replace" data-research-index="' + index + '" data-target-id="' + esc(status.match.id) + '">Sostituisci riferimento</button>';
+      } else if (status.match) {
+        actions += '<button type="button" data-research-action="related" data-research-index="' + index + '" data-target-id="' + esc(status.match.id) + '">Aggiungi come fonte</button>';
+      }
+    }
+    const types = Array.isArray(article.pubTypeList) ? article.pubTypeList.map((x) => typeof x === "string" ? x : x?.pubType || "").filter(Boolean).join(", ") : "";
+    return '<article class="research-result">' +
+      '<div class="research-result-top"><span class="research-status ' + statusClass + '">' + statusText + '</span><span class="research-year">' + (year || "Anno n.d.") + '</span></div>' +
+      '<h4>' + esc(cleanText(article.title || "Titolo non disponibile")) + '</h4>' +
+      '<p class="research-meta">' + esc(citation(article)) + (types ? " · " + esc(types) : "") + '</p>' +
+      matchLine + '<p class="research-abstract">' + esc(abstractPreview) + '</p>' +
+      '<div class="research-result-foot"><a href="' + esc(articleUrl(article)) + '" target="_blank" rel="noopener">Apri pubblicazione ↗</a>' +
+      (article.doi ? '<span>DOI: ' + esc(article.doi) + '</span>' : (article.pmid ? '<span>PMID: ' + esc(article.pmid) + '</span>' : "")) + '</div>' +
+      (actions ? '<div class="research-actions">' + actions + '</div>' : (status.retracted ? '<p class="research-warning-note">Non importare né usare questa pubblicazione come riferimento operativo. Verifica l’avviso editoriale.</p>' : status.exact ? '<p class="research-warning-note">La pubblicazione è già presente nella libreria: non verrà duplicata.</p>' : "")) +
+      '</article>';
+  }
+  async function renderResults() {
+    const list = $("researchResults");
+    if (!list) return;
+    if (!currentResults.length) { list.innerHTML = ""; return; }
+    const library = await dependencies.allLibrary();
+    list.innerHTML = currentResults.map((article, i) => makeCard(article, i, library)).join("");
+  }
+  async function search() {
+    const queryInput = $("researchQuery");
+    const status = $("researchStatus");
+    const list = $("researchResults");
+    const raw = queryInput.value.trim().replace(/[\r\n]+/g, " ");
+    if (raw.length < 3) { status.textContent = "Inserisci almeno 3 caratteri per avviare la ricerca."; return; }
+    status.textContent = "Ricerca in corso su Europe PMC…";
+    list.innerHTML = "";
+    const yearRange = Number($("researchYears").value || 5);
+    const currentYear = new Date().getFullYear();
+    const fromYear = yearRange === 0 ? 1900 : Math.max(1900, currentYear - yearRange + 1);
+    const apiQuery = "(" + raw + ") AND PUB_YEAR:[" + fromYear + " TO " + currentYear + "] sort_date:y";
+    const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
+    url.searchParams.set("query", apiQuery);
+    url.searchParams.set("format", "json");
+    url.searchParams.set("resultType", "core");
+    url.searchParams.set("pageSize", "25");
+    url.searchParams.set("synonym", "true");
+    try {
+      const response = await fetch(url.toString(), { headers: { "Accept": "application/json" } });
+      if (!response.ok) throw new Error("Risposta HTTP " + response.status);
+      const data = await response.json();
+      currentResults = (data.resultList && data.resultList.result) || [];
+      await renderResults();
+      status.textContent = currentResults.length
+        ? "Trovate " + (data.hitCount || currentResults.length) + " pubblicazioni; mostrate le prime " + currentResults.length + ". Confronto completato con la libreria locale."
+        : "Nessuna pubblicazione trovata. Prova con parole chiave più semplici o amplia il periodo.";
+    } catch (error) {
+      currentResults = [];
+      status.textContent = "La ricerca diretta non è riuscita da questo browser. Puoi aprire la stessa ricerca su Europe PMC e consultare i risultati online.";
+      const fallback = "https://europepmc.org/search?query=" + encodeURIComponent(apiQuery);
+      list.innerHTML = '<a class="research-fallback" href="' + esc(fallback) + '" target="_blank" rel="noopener">Apri la ricerca su Europe PMC ↗</a><p class="research-warning-note">Il confronto automatico sarà disponibile quando il browser consentirà la connessione diretta alla banca dati.</p>';
+    }
+  }
+  function makeStudy(article) {
+    const year = articleYear(article);
+    const paperId = article.doi ? "paper-" + normDoi(article.doi).replace(/[^a-z0-9]+/g, "-") : "paper-" + (article.pmid || crypto.randomUUID());
+    return {
+      id: paperId,
+      kind: "research",
+      category: "Ricerca scientifica",
+      title: cleanText(article.title || "Pubblicazione senza titolo"),
+      level: "Fonte bibliografica · da valutare",
+      summary: cleanText(article.abstractText || "Abstract non disponibile."),
+      structure: "Citazione: " + citation(article) + (article.doi ? "\nDOI: " + article.doi : "") + (article.pmid ? "\nPMID: " + article.pmid : ""),
+      adaptation: "Scheda bibliografica importata da Europe PMC. Valutare disegno dello studio, campione, limiti e pertinenza prima di modificare il programma di allenamento.",
+      sourceTitle: citation(article),
+      sourceUrl: articleUrl(article),
+      sourceYear: year,
+      sourceDoi: normDoi(article.doi),
+      sourcePmid: String(article.pmid || ""),
+      doi: normDoi(article.doi),
+      pmid: String(article.pmid || ""),
+      pmcid: String(article.pmcid || ""),
+      publicationType: Array.isArray(article.pubTypeList) ? article.pubTypeList.map((x) => typeof x === "string" ? x : x?.pubType || "").join(", ") : "",
+      publicationDate: article.firstPublicationDate || "",
+      evidenceStatus: "da-valutare",
+      tags: "studio ricerca scientifica " + cleanText(article.title || "").toLowerCase(),
+      builtin: false,
+      importedFrom: "Europe PMC",
+      createdAt: new Date().toISOString()
+    };
+  }
+  async function handleAction(button) {
+    const article = currentResults[Number(button.dataset.researchIndex)];
+    if (!article) return;
+    const action = button.dataset.researchAction;
+    if (isRetracted(article)) return;
+    const library = await dependencies.allLibrary();
+    const identifiersNow = { doi: normDoi(article.doi), pmid: String(article.pmid || "") };
+    const exact = library.find((item) => {
+      const ids = identifiers(item);
+      return (identifiersNow.doi && ids.doi === identifiersNow.doi) || (identifiersNow.pmid && ids.pmid === identifiersNow.pmid);
+    });
+    if (action === "save") {
+      if (exact) { $("researchStatus").textContent = "Questa pubblicazione è già presente: nessun duplicato creato."; await renderResults(); return; }
+      await dependencies.writeItem("library", makeStudy(article));
+      $("researchStatus").textContent = "Studio salvato nella libreria. La scheda è bibliografica e non modifica il programma.";
+    } else {
+      const target = library.find((item) => item.id === button.dataset.targetId);
+      if (!target) { $("researchStatus").textContent = "La scheda collegata non è più disponibile. Ripeti il confronto."; return; }
+      const newSource = { title: citation(article), url: articleUrl(article), year: articleYear(article), doi: normDoi(article.doi), pmid: String(article.pmid || ""), addedAt: new Date().toISOString(), provider: "Europe PMC" };
+      if (action === "replace") {
+        if (!Array.isArray(target.previousSources)) target.previousSources = [];
+        if (target.sourceTitle || target.sourceUrl) {
+          target.previousSources.push({ title: target.sourceTitle || "Fonte precedente", url: target.sourceUrl || "", year: yearOf(target), doi: target.sourceDoi || target.doi || "", pmid: target.sourcePmid || target.pmid || "", archivedAt: new Date().toISOString() });
+        }
+        target.sourceTitle = newSource.title;
+        target.sourceUrl = newSource.url;
+        target.sourceYear = newSource.year;
+        target.sourceDoi = newSource.doi;
+        target.sourcePmid = newSource.pmid;
+        target.doi = newSource.doi;
+        target.pmid = newSource.pmid;
+        target.referenceUpdatedAt = new Date().toISOString();
+        target.referenceUpdateNote = "Riferimento bibliografico sostituito manualmente dopo confronto con una pubblicazione più recente. Struttura e note della scheda sono state mantenute.";
+        await dependencies.writeItem("library", target);
+        $("researchStatus").textContent = "Riferimento aggiornato. La fonte precedente è conservata nella cronologia; contenuti e indicazioni della scheda non sono stati riscritti.";
+      } else {
+        if (!Array.isArray(target.relatedSources)) target.relatedSources = [];
+        const alreadyRelated = target.relatedSources.some((s) => (newSource.doi && normDoi(s.doi) === newSource.doi) || (newSource.pmid && String(s.pmid || "") === newSource.pmid));
+        if (!alreadyRelated) target.relatedSources.push(newSource);
+        await dependencies.writeItem("library", target);
+        $("researchStatus").textContent = "Fonte aggiunta alla scheda senza sostituire quella principale.";
+      }
+    }
+    await dependencies.renderLibrary();
+    await renderResults();
+  }
+  function init(args) {
+    dependencies = args;
+    $("researchForm")?.addEventListener("submit", (event) => { event.preventDefault(); search(); });
+    $("researchResults")?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-research-action]");
+      if (button) handleAction(button).catch((error) => { $("researchStatus").textContent = "Operazione non riuscita: " + error.message; });
+    });
+  }
+  window.ResearchIntelligence = { init };
+})();
