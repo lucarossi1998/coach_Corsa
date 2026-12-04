@@ -14,13 +14,38 @@
 <div class="section-head"><h2>La tua preparazione</h2><span class="pill">STAGIONE 2026/27</span></div>
 <div class="stats"><article><small>SETTIMANA</small><strong id="week">W7</strong><span>Preparazione</span></article><article><small>KM SETTIMANALI</small><strong id="kms">—</strong><span>Registrati</span></article><article><small>ALLENAMENTI</small><strong id="sessions">0</strong><span>Nel diario</span></article></div>
 <div class="panel"><div class="panel-title"><h3>Prossimo passo</h3><span>→</span></div><p>Registra la tua attività e tieni sotto controllo il carico settimanale.</p><button class="primary" data-go="diario">＋ Registra allenamento</button></div>
-<div class="notice">La tua Bibbia W1–W26 resta il riferimento: questa app archivia e organizza i tuoi dati senza modificarla automaticamente.</div>
+<div class="notice">La Libreria Coach Corsa raccoglie sedute e metodologie documentate. Ogni proposta va adattata ai tuoi dati e approvata prima di entrare nel calendario.</div>
 </section>
-<section id="programma" class="view"><div class="section-head"><h2>Programma</h2><span class="pill">W1–W26</span></div><div class="panel"><h3>Macroperiodizzazione</h3><p>Inserisci o importa il tuo programma di preparazione. Le settimane e gli obiettivi vengono mantenuti come li hai definiti.</p><textarea id="planText" placeholder="Incolla qui le note del programma o della settimana…"></textarea><button class="primary" id="savePlan">Salva programma</button><p class="muted" id="planStatus"></p></div></section>
+<section id="programma" class="view"><div class="section-head"><h2>Programma</h2><span class="pill">PIANIFICAZIONE</span></div><div class="panel"><h3>Il tuo programma</h3><p>Annota la struttura approvata. Gli elementi della Libreria possono essere inseriti qui come riferimenti, senza creare o modificare automaticamente una periodizzazione.</p><textarea id="planText" placeholder="Incolla qui le note del programma o della settimana…"></textarea><button class="primary" id="savePlan">Salva programma</button><p class="muted" id="planStatus"></p></div></section>
 <section id="diario" class="view"><div class="section-head"><h2>Diario</h2><span class="pill">ALLENAMENTI</span></div><div class="panel"><h3>Nuova attività</h3><form id="workoutForm"><label>Tipo<select id="type"><option>Corsa</option><option>Calisthenics</option><option>Calciotto</option><option>Riposo</option><option>Altro</option></select></label><div class="two"><label>Data<input id="date" type="date" required></label><label>Distanza (km)<input id="distance" type="number" min="0" step="0.01" placeholder="Es. 8.5"></label></div><div class="two"><label>Durata<input id="duration" placeholder="Es. 00:45:20"></label><label>FC media<input id="hr" type="number" min="0" placeholder="bpm"></label></div><label>Note<textarea id="notes" placeholder="Sensazioni, RPE, fastidi…"></textarea></label><button class="primary" type="submit">Salva allenamento</button></form></div><div id="workouts" class="entries"></div></section>
+<section id="libreria" class="view">
+<div class="section-head"><h2>Libreria</h2><span class="pill" id="libraryCount">— ELEMENTI</span></div>
+<p class="intro">Allenamenti singoli e metodologie di preparazione, con note di adattamento e fonti consultabili.</p>
+<div class="panel library-tools">
+<label>Cerca nella libreria<input id="librarySearch" type="search" placeholder="Es. soglia, lungo, norvegese…"></label>
+<div class="filter-row"><button class="filter-chip selected" data-library-kind="all">Tutto</button><button class="filter-chip" data-library-kind="workout">Allenamenti</button><button class="filter-chip" data-library-kind="method">Metodologie</button></div>
+<label>Categoria<select id="libraryCategory"><option value="all">Tutte le categorie</option></select></label>
+</div>
+<div id="libraryList" class="library-list"></div>
+<details class="panel add-library">
+<summary>＋ Aggiungi un elemento personale</summary>
+<form id="libraryForm">
+<label>Tipo<select id="newLibraryKind"><option value="workout">Allenamento singolo</option><option value="method">Metodologia / programma</option></select></label>
+<label>Nome<input id="newLibraryTitle" required maxlength="90" placeholder="Es. Progressivo medio"></label>
+<label>Categoria<input id="newLibraryCategory" required maxlength="50" placeholder="Es. Ritmo gara"></label>
+<label>Descrizione<textarea id="newLibrarySummary" required placeholder="A cosa serve?"></textarea></label>
+<label>Struttura / contenuto<textarea id="newLibraryStructure" placeholder="Descrivi le fasi o i principi…"></textarea></label>
+<label>Note di adattamento<textarea id="newLibraryAdaptation" placeholder="Livello, precauzioni e quando usarlo…"></textarea></label>
+<label>Fonte o riferimento<input id="newLibrarySource" placeholder="Titolo, autore o organizzazione (facoltativo)"></label>
+<label>Link fonte<input id="newLibraryUrl" type="url" placeholder="https://… (facoltativo)"></label>
+<button class="primary" type="submit">Salva nella libreria</button>
+</form>
+</details>
+<div class="notice">La ricerca online apre risultati esterni: non importa automaticamente protocolli nell'archivio. Verifica la fonte, poi salva manualmente i contenuti pertinenti. Le schede iniziali sono strumenti informativi, non prescrizioni individuali.</div>
+</section>
 <section id="progressi" class="view"><div class="section-head"><h2>Progressi</h2><span class="pill">RIEPILOGO</span></div><div class="stats"><article><small>KM TOTALI</small><strong id="totalKm">0</strong><span>Nel diario</span></article><article><small>ATTIVITÀ</small><strong id="totalActivities">0</strong><span>Registrate</span></article><article><small>ULTIMA USCITA</small><strong id="lastRun">—</strong><span>Data</span></article></div><div class="panel"><h3>Andamento</h3><p class="muted">I riepiloghi si aggiornano in base alle attività che registri.</p><div id="history"></div></div></section>
-<section id="dati" class="view"><div class="section-head"><h2>Dati e backup</h2><span class="pill">ARCHIVIO LOCALE</span></div><div class="panel"><h3>Esporta archivio</h3><p>Genera un file JSON da salvare su File/iCloud Drive o inviare con AirDrop.</p><button class="primary" id="exportBtn">Esporta backup JSON</button></div><div class="panel"><h3>Importa archivio</h3><p>Seleziona un backup JSON. Le attività vengono unite evitando duplicati.</p><input id="importFile" type="file" accept=".json,application/json"><button class="secondary" id="importBtn">Importa backup</button><p class="muted" id="dataStatus"></p></div><div class="notice">I dati rimangono su questo dispositivo. Il trasferimento su un altro dispositivo avviene tramite esportazione e importazione manuale (iCloud Drive o AirDrop).</div></section>
+<section id="dati" class="view"><div class="section-head"><h2>Dati e backup</h2><span class="pill">ARCHIVIO LOCALE</span></div><div class="panel"><h3>Esporta archivio</h3><p>Genera un file JSON con diario, programma e libreria personale, da salvare su File/iCloud Drive o inviare con AirDrop.</p><button class="primary" id="exportBtn">Esporta backup JSON</button></div><div class="panel"><h3>Importa archivio</h3><p>Seleziona un backup JSON. Attività ed elementi della libreria vengono uniti evitando duplicati.</p><input id="importFile" type="file" accept=".json,application/json"><button class="secondary" id="importBtn">Importa backup</button><p class="muted" id="dataStatus"></p></div><div class="notice">I dati rimangono su questo dispositivo. Il trasferimento su un altro dispositivo avviene tramite esportazione e importazione manuale (iCloud Drive o AirDrop).</div></section>
 </main>
-<nav class="tabbar"><button class="tab selected" data-go="home">⌂<small>Home</small></button><button class="tab" data-go="programma">▤<small>Programma</small></button><button class="tab" data-go="diario">＋<small>Diario</small></button><button class="tab" data-go="progressi">↗<small>Progressi</small></button><button class="tab" data-go="dati">☷<small>Dati</small></button></nav>
-<script src="./app.js"></script>
+<nav class="tabbar"><button class="tab selected" data-go="home">⌂<small>Home</small></button><button class="tab" data-go="programma">▤<small>Programma</small></button><button class="tab" data-go="diario">＋<small>Diario</small></button><button class="tab" data-go="libreria">▦<small>Libreria</small></button><button class="tab" data-go="progressi">↗<small>Progressi</small></button><button class="tab" data-go="dati">☷<small>Dati</small></button></nav>
+<script src="./library.js"></script><script src="./app.js"></script>
 </body></html>
