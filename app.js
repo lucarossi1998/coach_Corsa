@@ -90,7 +90,7 @@ function buildRacePlan(data){
   if(Number(data.longRun)>0&&["marathon","trail-ultra","ultra-road"].includes(data.raceType)&&Number(data.longRun)<14)warnings.push("Il lungo attuale è ancora contenuto rispetto alla gara scelta: non saltare la costruzione di base e non forzare la progressione dei lunghi.");
   const rows=[];
   for(let i=1;i<=weeks;i++){
-    const phase=phaseForWeek(i,weeks,profile);
+    const phase=phaseForWeek(i,total,profile);
     const phaseKey=phase.indexOf("Taper")===0?"taper":phase==="Preparazione generale"?"base":phase==="Sviluppo"?"build":"specific";
     const quality=phaseKey==="base"?"Tecnica, allunghi o variazioni controllate":phaseKey==="build"?profile.key1:profile.key2;
     const specific=phaseKey==="base"?"Fondo facile e continuità":phaseKey==="build"?"Secondo stimolo solo se livello e recupero lo consentono":profile.key2;
@@ -104,7 +104,7 @@ function buildRacePlan(data){
     if(isShort)pattern=pattern.replace("lungo","fondo aerobico di supporto");
     if(["sprint","400"].includes(data.raceType))pattern+=" Dare priorità a qualità tecnica e recupero completo, non al chilometraggio.";
     if(data.raceType==="trail-ultra"||data.raceType==="ultra-road")pattern+=" Per i lunghi registrare anche durata e, se trail, dislivello.";
-    const factor=volumeFactor(i,weeks,phase,level);
+    const factor=volumeFactor(i,total,phase,level);
     const km=Math.round(weeklyKm*factor*10)/10;
     const volumeLabel=(phase.indexOf("Taper")===0?"circa ":"")+(km.toLocaleString("it-IT")+" km");
     const strength=profile.strength;
