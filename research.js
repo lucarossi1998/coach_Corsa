@@ -99,6 +99,9 @@
     const abstractPreview = abstract.length > 420 ? abstract.slice(0, 420) + "…" : abstract;
     const matchLine = status.match ? '<p class="research-match">Confrontato con: <strong>' + esc(status.match.title) + '</strong>' + (status.newer ? ' · pubblicazione più recente (' + year + ' vs ' + (yearOf(status.match) || "anno non rilevato") + ')' : '') + '</p>' : "";
     let actions = "";
+    if (!status.retracted) {
+      actions += '<button type="button" data-research-action="copy-summary" data-research-index="' + index + '">▤ Prepara riassunto scientifico</button>';
+    }
     if (!status.retracted && !status.exact) {
       actions += '<button type="button" data-research-action="save" data-research-index="' + index + '">＋ Salva come studio</button>';
       if (status.match && status.newer) {
@@ -193,6 +196,36 @@
     if (!article) return;
     const action = button.dataset.researchAction;
     if (isRetracted(article)) return;
+    if (action === "copy-summary") {
+      const prompt = [
+        "Agisci come assistente di lettura scientifica per il progetto RIMINI MARATHON 2027.",
+        "Prepara un riassunto scientifico in italiano basandoti ESCLUSIVAMENTE sui dati bibliografici e sul testo della fonte riportati qui sotto.",
+        "Non inventare campione, protocollo, risultati, statistiche, limiti o conclusioni. Se un dato non è presente scrivi: Informazione non disponibile nella fonte consultata.",
+        "Distingui chiaramente: risultati riportati dagli autori, interpretazione prudente e possibile rilevanza per la corsa/maratona. Non trasformare associazioni in causalità e non dare prescrizioni individuali.",
+        "Struttura obbligatoria: 1) Obiettivo; 2) Disegno e metodo; 3) Partecipanti/campione; 4) Risultati principali; 5) Conclusioni degli autori; 6) Limiti dichiarati o non valutabili; 7) Possibile applicazione alla corsa; 8) Valutazione della solidità e pertinenza delle evidenze.",
+        "Chiudi con le fonti consultate e link diretti. Se hai consultato solo l'abstract, dichiaralo in apertura e non presentare il testo come analisi dell'articolo integrale.",
+        "",
+        "TITOLO: " + cleanText(article.title || ""),
+        "AUTORI: " + (article.authorString || "Non indicati"),
+        "ANNO: " + articleYear(article),
+        "RIVISTA: " + (article.journalTitle || article.journalInfo?.journal?.title || "Non indicata"),
+        "TIPO PUBBLICAZIONE: " + (Array.isArray(article.pubTypeList) ? article.pubTypeList.map(x => typeof x === "string" ? x : x?.pubType || "").filter(Boolean).join(", ") : "Non indicato"),
+        "DOI: " + (article.doi || "Non disponibile"),
+        "PMID: " + (article.pmid || "Non disponibile"),
+        "PMCID: " + (article.pmcid || "Non disponibile"),
+        "LINK: " + articleUrl(article),
+        "",
+        "ABSTRACT DISPONIBILE:",
+        cleanText(article.abstractText || "Abstract non disponibile in Europe PMC.")
+      ].join("\n");
+      try {
+        await navigator.clipboard.writeText(prompt);
+        $("researchStatus").textContent = "Richiesta copiata. Apri ChatGPT, incollala e genera il riassunto. Poi torna alla scheda dello studio e incolla il risultato nel campo Riassunto scientifico.";
+      } catch (error) {
+        $("researchStatus").textContent = "Copia automatica non disponibile in questo browser. Riprova dalla versione web installata o copia manualmente i dati della pubblicazione.";
+      }
+      return;
+    }
     const library = await dependencies.allLibrary();
     const identifiersNow = { doi: normDoi(article.doi), pmid: String(article.pmid || "") };
     const exact = library.find((item) => {
