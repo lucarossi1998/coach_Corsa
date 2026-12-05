@@ -57,7 +57,13 @@ const monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);m
 const weeklyKm=activities.filter(item=>new Date(item.date+"T12:00:00")>=monday).reduce((sum,item)=>sum+(Number(item.distance)||0),0);
 $("kms").textContent=weeklyKm.toFixed(1);
 $("lastRun").textContent=activities[0]?.date||"—";
-$("workouts").innerHTML=activities.map(item=>'<div class="entry"><strong>'+esc(item.type)+' · '+esc(item.date)+'</strong><p>'+(item.distance?Number(item.distance).toFixed(2)+' km · ':'')+esc(item.duration||"")+(item.hr?' · FC '+esc(item.hr):'')+'</p>'+(item.notes?'<p>'+esc(item.notes)+'</p>':'')+'</div>').join("")||'<p class="muted">Nessun allenamento registrato.</p>';
+$("workouts").innerHTML=activities.map(item=>{
+  const metrics=[item.distance?Number(item.distance).toFixed(2)+" km":"",item.duration||"",item.hr?"FC "+item.hr+" bpm":"",item.rpe!=null?"RPE "+item.rpe+"/10":"",item.fatigue!=null?"Fatica "+item.fatigue+"/10":""].filter(Boolean).join(" · ");
+  const recovery=item.recovery?("Recupero: "+(item.recovery==="good"?"buono":item.recovery==="normal"?"nella norma":"scarso")):"";
+  const pain=item.pain?("Fastidio/dolore segnalato"+(item.painNotes?": "+esc(item.painNotes):"")):"";
+  const linked=item.linkedSessionTitle?"Seduta associata: "+esc(item.linkedSessionTitle):"";
+  return '<div class="entry"><strong>'+esc(item.type)+' · '+esc(item.date)+'</strong><p>'+esc(metrics)+'</p>'+(recovery?'<p>'+esc(recovery)+'</p>':'')+(pain?'<p>'+pain+'</p>':'')+(linked?'<p>'+linked+'</p>':'')+(item.notes?'<p>'+esc(item.notes)+'</p>':'')+'</div>';
+}).join("")||'<p class="muted">Nessun allenamento registrato.</p>';
 $("history").innerHTML=activities.slice(0,6).map(item=>'<div class="entry"><strong>'+esc(item.date)+' · '+esc(item.type)+'</strong><p>'+(item.distance||0)+' km</p></div>').join("")||'<p class="muted">Registra le prime attività per vedere i progressi.</p>';
 const recent=$("homeRecent");
 if(recent)recent.innerHTML=activities.slice(0,3).map(item=>'<div class="home-recent-item"><span class="recent-date">'+esc(new Date(item.date+"T12:00:00").toLocaleDateString("it-IT",{day:"2-digit",month:"short"}))+'</span><div><strong>'+esc(item.type)+'</strong><small>'+(item.distance?Number(item.distance).toFixed(2)+' km':'Attività registrata')+(item.duration?' · '+esc(item.duration):'')+'</small></div></div>').join("")||'<p class="muted">Le attività che registri compariranno qui.</p>';
@@ -65,7 +71,38 @@ renderHome();
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("date").value=new Date().toISOString().slice(0,10);
-$("workoutForm").addEventListener("submit",async e=>{e.preventDefault();await writeItem(STORE,{id:crypto.randomUUID(),type:$("type").value,date:$("date").value,distance:$("distance").value,duration:$("duration").value,hr:$("hr").value,notes:$("notes").value});e.target.reset();$("date").value=new Date().toISOString().slice(0,10);await refresh();nav("diario")});
+$("workoutForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const activity={
+    id:crypto.randomUUID(),type:$("type").value,date:$("date").value,
+    distance:$("distance").value,duration:$("duration").value,hr:$("hr").value,
+    rpe:$("rpe").value?Number($("rpe").value):null,
+    fatigue:$("fatigue").value?Number($("fatigue").value):null,
+    recovery:$("recovery").value||"",
+    pain:$("pain").value==="yes",painNotes:$("painNotes").value.trim(),
+    notes:$("notes").value,source:"manual"
+  };
+  await writeItem(STORE,activity);
+  let coachResult=null;
+  try{
+    coachResult=applyCoachEngine(activity);
+    if(activity.linkedSessionId)await writeItem(STORE,activity);
+  }catch(error){
+    console.error("Coach adattivo:",error);
+    coachResult={message:"Attività salvata. Il motore non è riuscito ad aggiornare il programma: nessun dato registrato è stato perso.",level:"warning"};
+  }
+  e.target.reset();
+  $("date").value=dateKey(new Date());
+  $("pain").value="no";
+  await refresh();
+  const feedback=$("coachFeedback");
+  if(feedback){
+    feedback.textContent=coachResult?.message||"Attività salvata nel Diario.";
+    feedback.className="coach-feedback"+(coachResult?.level==="warning"?" warning":coachResult?.level==="review"?" review":"");
+    feedback.hidden=false;
+  }
+  nav("diario");
+});
 $("savePlan").onclick=()=>{localStorage.setItem("rm-plan",$("planText").value);$("planStatus").textContent="Programma salvato su questo dispositivo."};
 $("planText").value=localStorage.getItem("rm-plan")||"";
 $("themeBtn").onclick=()=>{document.body.classList.toggle("dark");localStorage.setItem("rm-dark",document.body.classList.contains("dark")?"1":"0")};
@@ -373,6 +410,120 @@ function renderWeekSchedule(plan,row){
     '<p class="week-helper">Segna manualmente le sedute completate. Il Diario mostra le attività registrate nelle stesse date: il confronto non presume che un’attività corrisponda automaticamente a una seduta.</p>'+
     '</section>';
 }
+
+const COACH_ADAPTATION_KEY="coach-adaptation-state";
+function readCoachAdaptationState(){
+  try{return JSON.parse(localStorage.getItem(COACH_ADAPTATION_KEY)||"null")||{history:[],undo:null};}
+  catch(_){return {history:[],undo:null};}
+}
+function writeCoachAdaptationState(state){
+  localStorage.setItem(COACH_ADAPTATION_KEY,JSON.stringify(state));
+}
+function addCoachHistory(state,event){
+  state.history=Array.isArray(state.history)?state.history:[];
+  state.history.unshift({...event,createdAt:new Date().toISOString()});
+  state.history=state.history.slice(0,20);
+}
+function renderAdaptationPanel(){
+  const state=readCoachAdaptationState();
+  const last=state.history[0];
+  if(!last)return "";
+  const history=state.history.slice(0,4).map(item=>'<p><strong>'+esc(item.date||"")+'</strong> · '+esc(item.message||"")+'</p>').join("");
+  return '<section class="coach-adaptation-panel"><div class="panel-kicker">COACH ADATTIVO</div><h3>Risposta al carico registrato</h3>'+history+(state.undo&&state.undo.beforePlan?'<button type="button" class="secondary coach-undo-button" data-undo-adaptation="1">Annulla ultimo adattamento</button>':'')+'<p class="coach-adaptation-note">Gli adattamenti riguardano solo le sedute future della settimana interessata. La macroperiodizzazione resta invariata.</p></section>';
+}
+function undoLastAdaptation(){
+  const state=readCoachAdaptationState();
+  if(!state.undo||!state.undo.beforePlan)return;
+  const restored=state.undo.beforePlan;
+  localStorage.setItem("coach-race-plan",JSON.stringify(restored));
+  addCoachHistory(state,{date:dateKey(new Date()),level:"info",message:"Ultimo adattamento annullato: programma precedente ripristinato."});
+  state.undo=null;
+  writeCoachAdaptationState(state);
+  renderRacePlan(restored);
+  days();
+}
+function applyCoachEngine(activity){
+  if(!activity||!activity.date||activity.type==="Riposo")return null;
+  const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+  if(!plan||!Array.isArray(plan.rows))return {message:"Attività salvata. Non c'è un programma settimanale attivo da adattare.",level:"info"};
+  const row=plan.rows.find(item=>(item.days||[]).some(day=>day.date===activity.date));
+  if(!row)return {message:"Attività salvata. La data non appartiene a una settimana del programma: nessun adattamento automatico applicato.",level:"info"};
+  if(row.archived)return {message:"Attività salvata. La settimana è archiviata: il programma è stato lasciato invariato.",level:"info"};
+  const day=row.days.find(item=>item.date===activity.date);
+  const today=dateKey(new Date());
+  const state=readCoachAdaptationState();
+  const painReported=activity.pain===true;
+  if(painReported){
+    const message="Hai segnalato un dolore/fastidio. Non ho modificato né completato sedute automaticamente: valuta il sintomo e non forzare l'allenamento se persiste o peggiora.";
+    addCoachHistory(state,{date:activity.date,level:"review",message});
+    writeCoachAdaptationState(state);
+    return {message,level:"review"};
+  }
+  const beforePlan=JSON.parse(JSON.stringify(plan));
+  let matched=null;
+  const matchKinds=activity.type==="Corsa"?["quality","easy","aerobic","long","specific"]:activity.type==="Calisthenics"?["strength"]:[];
+  if(matchKinds.length&&day){
+    const candidates=(day.sessions||[]).filter(session=>matchKinds.includes(session.kind)&&session.planned!==false&&!session.optional&&!session.completed);
+    if(candidates.length===1){
+      matched=candidates[0];
+      matched.completed=true;
+      matched.completedAt=new Date().toISOString();
+      matched.diaryActivityId=activity.id;
+      activity.linkedSessionId=matched.id;
+      activity.linkedSessionTitle=matched.title;
+    }
+  }
+  const rpe=Number(activity.rpe)||0;
+  const fatigue=Number(activity.fatigue)||0;
+  const recoveryPoor=activity.recovery==="poor";
+  const highLoad=fatigue>=8||(rpe>=9&&fatigue>=6)||(recoveryPoor&&(fatigue>=6||rpe>=7))||(activity.type==="Calciotto"&&rpe>=8);
+  let adapted=null;
+  if(highLoad){
+    const future=(row.days||[]).filter(item=>item.date>activity.date&&item.date>=today)
+      .flatMap(item=>(item.sessions||[]).map(session=>({day:item,session})))
+      .filter(x=>["quality","specific","long"].includes(x.session.kind)&&x.session.planned!==false&&!x.session.optional&&!x.session.completed)
+      .sort((a,b)=>a.day.date.localeCompare(b.day.date));
+    const target=future[0];
+    if(target){
+      const severe=fatigue>=9||(rpe>=9&&fatigue>=7);
+      const wasLong=target.session.kind==="long";
+      target.session.originalKind=target.session.kind;
+      target.session.originalTitle=target.session.title;
+      target.session.kind=severe?"mobility":"easy";
+      target.session.title=severe?"Recupero al posto della seduta chiave":(wasLong?"Fondo facile ridotto":"Corsa facile di recupero (adattata)");
+      target.session.description=severe
+        ?"OBIETTIVO: recuperare. La seduta intensa è stata sostituita con riposo o cammino molto facile. Non recuperare il lavoro saltato. Riprendi solo quando le sensazioni sono tornate normali."
+        :(wasLong
+          ?"OBIETTIVO: ridurre il carico. Riduci la durata prevista di circa il 20–30%, resta a RPE 2–3/10 e interrompi se la fatica aumenta o compare dolore. Non recuperare i chilometri tagliati."
+          :"OBIETTIVO: assorbire il carico recente. Sostituisci il lavoro qualitativo con corsa facile breve a RPE 2–3/10, senza progressioni né allunghi. Se la fatica non migliora, scegli riposo.");
+      target.session.autoAdaptedByCoach=true;
+      target.session.autoAdaptationReason="Carico percepito elevato registrato il "+activity.date+" (RPE "+(activity.rpe??"n.d.")+", fatica "+(activity.fatigue??"n.d.")+"/10).";
+      adapted=target;
+    }
+  }
+  if(matched||adapted){
+    localStorage.setItem("coach-race-plan",JSON.stringify(plan));
+    const parts=[];
+    if(matched)parts.push("seduta del "+activity.date+" associata e segnata completata");
+    if(adapted)parts.push("seduta del "+adapted.day.date+" alleggerita automaticamente");
+    const message="Coach: "+parts.join("; ")+". Motivo: "+(adapted?"carico percepito elevato; ho ridotto il prossimo stimolo chiave.":"registrazione compatibile con la seduta prevista.")+" La macroperiodizzazione non è stata modificata.";
+    addCoachHistory(state,{date:activity.date,level:"applied",message,activityId:activity.id});
+    state.undo={beforePlan,activityId:activity.id,createdAt:new Date().toISOString()};
+    writeCoachAdaptationState(state);
+    return {message,level:"applied",changed:true};
+  }
+  if(highLoad){
+    const message="Carico elevato registrato, ma non ci sono sedute future modificabili in questa settimana. Non ho recuperato né spostato allenamenti.";
+    addCoachHistory(state,{date:activity.date,level:"info",message});
+    writeCoachAdaptationState(state);
+    return {message,level:"info"};
+  }
+  if(!matched){
+    return {message:"Attività salvata. Non ho trovato una seduta programmata univoca da associare e non ci sono segnali sufficienti per modificare il piano.",level:"info"};
+  }
+  return null;
+}
+
 function renderRacePlan(plan){
   const root=$("planGenerated");if(!root)return;
   if(!plan){root.innerHTML="";return;}
@@ -387,7 +538,7 @@ function renderRacePlan(plan){
   root.innerHTML='<div class="generated-plan-head"><div><span class="kind-label">PROGRAMMA PERSONALIZZATO</span><h3>'+esc(plan.raceLabel)+'</h3><p>Gara: '+esc(plan.date)+' · '+esc(plan.surface)+' · '+esc(plan.runDays)+' uscite/settimana · base '+esc(plan.weeklyKm)+' km · '+esc(plan.shownWeeks)+' settimane</p></div><button type="button" class="secondary" id="removeRacePlan">Rimuovi programma</button></div>'+
   (warnings?'<div class="planner-warnings"><strong>Attenzioni da verificare</strong><ul>'+warnings+'</ul></div>':"")+
   '<p class="database-note">Le sedute giornaliere sono una distribuzione iniziale modificabile. Volumi e contenuti devono essere adattati al carico reale, ai recuperi e alla risposta individuale.</p>'+
-  weekly+
+  renderAdaptationPanel()+weekly+
   '<details class="macro-overview"><summary>Vista d’insieme delle '+plan.shownWeeks+' settimane</summary><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th>Settimana</th><th>Fase e obiettivo</th><th>Volume indicativo</th><th>Struttura settimanale</th><th>Seduta prioritaria</th><th>Specificità / lungo</th><th>Forza e recupero</th></tr></thead><tbody>'+macroRows+'</tbody></table></div></details>'+
   '<p class="profile-note">'+esc(plan.profileNotes)+'</p><p class="muted">Il programma è modificabile e non assegna ritmi o carichi massimali senza test e storico adeguati. Archiviare una settimana ne conserva la struttura e i dati: non la elimina.</p>';
 }
@@ -432,6 +583,7 @@ function bindPlanInteractions(){
     const button=event.target.closest("button");
     if(!button)return;
     const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+    if(button.dataset.undoAdaptation){undoLastAdaptation();return;}
     if(button.id==="removeRacePlan"){
       localStorage.removeItem("coach-race-plan");
       localStorage.removeItem("coach-race-settings");
@@ -547,8 +699,8 @@ $("librarySearch").addEventListener("input",renderLibrary);$("libraryCategory").
 $("libraryList").addEventListener("click",async e=>{const save=e.target.closest("[data-save-summary]");if(save){const item=(await allLibrary()).find(x=>x.id===save.dataset.saveSummary);const field=$("libraryList").querySelector('[data-summary-input="'+CSS.escape(save.dataset.saveSummary)+'"]');if(!item||!field)return;item.scientificSummary=field.value.trim();item.scientificSummaryUpdatedAt=new Date().toISOString();await writeItem(LIBRARY_STORE,item);await renderLibrary();return}const insert=e.target.closest("[data-insert-library]");if(insert){const item=(await allLibrary()).find(x=>x.id===insert.dataset.insertLibrary);if(item)addToPlan(item)}});
 $("libraryForm").addEventListener("submit",async e=>{e.preventDefault();const title=$("newLibraryTitle").value.trim();const url=$("newLibraryUrl").value.trim();if(url&&!/^https?:\/\//i.test(url)){alert("Il link deve iniziare con http:// o https://");return}const item={id:"custom-"+crypto.randomUUID(),kind:$("newLibraryKind").value,category:$("newLibraryCategory").value.trim(),title,level:"Elemento personale",summary:$("newLibrarySummary").value.trim(),structure:$("newLibraryStructure").value.trim(),adaptation:$("newLibraryAdaptation").value.trim(),sourceTitle:$("newLibrarySource").value.trim(),sourceUrl:url,tags:"personale",builtin:false,createdAt:new Date().toISOString()};await writeItem(LIBRARY_STORE,item);e.target.reset();$("librarySearch").value="";$("libraryCategory").value="all";libraryKind="all";document.querySelectorAll("[data-library-kind]").forEach(x=>x.classList.toggle("selected",x.dataset.libraryKind==="all"));await renderLibrary();$("add-library")?.removeAttribute("open")});
 $("savePlan").onclick=()=>{localStorage.setItem("rm-plan",$("planText").value);$("planStatus").textContent="Programma salvato su questo dispositivo."};
-$("exportBtn").onclick=async()=>{const data={app:"COACH CORSA",version:3,exportedAt:new Date().toISOString(),activities:await all(),library:await allLibrary(),plan:localStorage.getItem("rm-plan")||"",raceSettings:JSON.parse(localStorage.getItem("coach-race-settings")||"null"),generatedRacePlan:JSON.parse(localStorage.getItem("coach-race-plan")||"null")};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="coach-corsa-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url)};
-$("importBtn").onclick=async()=>{const f=$("importFile").files[0];if(!f){$("dataStatus").textContent="Seleziona prima un file JSON.";return}try{const data=JSON.parse(await f.text());if(!Array.isArray(data.activities))throw Error("Formato non valido");const existing=new Set((await all()).map(x=>x.id));let n=0;for(const x of data.activities){if(x.id&&!existing.has(x.id)){await writeItem(STORE,x);n++}}const existingLib=new Set((await allLibrary()).map(x=>x.id));let m=0;if(Array.isArray(data.library)){for(const x of data.library){if(x.id&&!existingLib.has(x.id)){await writeItem(LIBRARY_STORE,x);m++}}}if(typeof data.plan==="string"&&!localStorage.getItem("rm-plan")){$("planText").value=data.plan;localStorage.setItem("rm-plan",data.plan)}if(data.raceSettings)localStorage.setItem("coach-race-settings",JSON.stringify(data.raceSettings));if(data.generatedRacePlan)localStorage.setItem("coach-race-plan",JSON.stringify(data.generatedRacePlan));await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner();$("dataStatus").textContent="Importate "+n+" attività e "+m+" elementi della libreria nuovi."}catch(e){$("dataStatus").textContent="Impossibile importare: file non valido."}};
+$("exportBtn").onclick=async()=>{const data={app:"COACH CORSA",version:3,exportedAt:new Date().toISOString(),activities:await all(),library:await allLibrary(),plan:localStorage.getItem("rm-plan")||"",raceSettings:JSON.parse(localStorage.getItem("coach-race-settings")||"null"),generatedRacePlan:JSON.parse(localStorage.getItem("coach-race-plan")||"null"),coachAdaptation:JSON.parse(localStorage.getItem("coach-adaptation-state")||"null")};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="coach-corsa-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url)};
+$("importBtn").onclick=async()=>{const f=$("importFile").files[0];if(!f){$("dataStatus").textContent="Seleziona prima un file JSON.";return}try{const data=JSON.parse(await f.text());if(!Array.isArray(data.activities))throw Error("Formato non valido");const existing=new Set((await all()).map(x=>x.id));let n=0;for(const x of data.activities){if(x.id&&!existing.has(x.id)){await writeItem(STORE,x);n++}}const existingLib=new Set((await allLibrary()).map(x=>x.id));let m=0;if(Array.isArray(data.library)){for(const x of data.library){if(x.id&&!existingLib.has(x.id)){await writeItem(LIBRARY_STORE,x);m++}}}if(typeof data.plan==="string"&&!localStorage.getItem("rm-plan")){$("planText").value=data.plan;localStorage.setItem("rm-plan",data.plan)}if(data.raceSettings)localStorage.setItem("coach-race-settings",JSON.stringify(data.raceSettings));if(data.generatedRacePlan)localStorage.setItem("coach-race-plan",JSON.stringify(data.generatedRacePlan));if(data.coachAdaptation)localStorage.setItem("coach-adaptation-state",JSON.stringify(data.coachAdaptation));await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner();$("dataStatus").textContent="Importate "+n+" attività e "+m+" elementi della libreria nuovi."}catch(e){$("dataStatus").textContent="Impossibile importare: file non valido."}};
 $("planText").value=localStorage.getItem("rm-plan")||"";
 openDB().then(async()=>{await seedLibrary();days();await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner()}).catch(e=>alert("Errore archivio locale: "+e));
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
