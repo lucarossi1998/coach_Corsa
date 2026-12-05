@@ -137,6 +137,79 @@ function currentWeekNumber(plan){
   const now=mondayDate(new Date());
   return Math.max(1,Math.min(plan.shownWeeks||plan.rows.length,Math.floor((now-start)/604800000)+1));
 }
+function easyRunPrescription(plan){
+  const level=plan.level==="beginner"?"RPE 2–3/10": "RPE 3–4/10";
+  return "OBIETTIVO: costruire resistenza aerobica senza accumulare fatica.\\n"+
+    "• 5–10 min iniziali molto tranquilli, poi corsa continua facile.\\n"+
+    "• INTENSITÀ: Z2 se le zone personali sono impostate; in alternativa "+level+" e ritmo conversazionale (devi riuscire a parlare per frasi intere).\\n"+
+    "• FC: resta nel limite alto della tua Z2 personale, se conosci una FCmax/soglia affidabile; non usare bpm standard uguali per tutti. Se la FC sale per caldo o stanchezza, rallenta o alterna corsa e cammino.\\n"+
+    "• RITMO: non inseguire un passo fisso. Deve essere conseguenza dell'intensità corretta, non il contrario.\\n"+
+    "• CHIUSURA: 3–5 min molto facili. Niente finale veloce.";
+}
+function recoveryRunPrescription(){
+  return "OBIETTIVO: recuperare mantenendo scioltezza.\\n"+
+    "• 20–40 min molto facili, oppure durata più breve se il carico recente lo richiede.\\n"+
+    "• INTENSITÀ: Z1–Z2 bassa se le zone personali sono impostate; altrimenti RPE 2–3/10, respirazione facile e conversazione senza affanno.\\n"+
+    "• Se le gambe sono pesanti, il battito è insolitamente alto o compare dolore: sostituisci con riposo o cammino. Non recuperare chilometri persi.";
+}
+function qualityPrescription(plan,row,profile){
+  const phase=row.phase||"Preparazione generale";
+  const family=profile?.family||"fondo";
+  const beginner=plan.level==="beginner";
+  const warm="• RISCALDAMENTO: 12–15 min facili + mobilità dinamica e 3–4 allunghi progressivi da 15–20 s (solo se già tollerati).";
+  const cool="• DEFATICAMENTO: 10 min facili. Interrompi o riduci se la tecnica si deteriora o compare dolore.";
+  let main="";
+  if(phase.toLowerCase().includes("taper")){
+    main="• LAVORO: 3–4 × 2 min a intensità brillante ma controllata, con 2 min facili; riduci a 2–3 ripetizioni se sei affaticato. Devi finire fresco, non stanco.";
+  }else if(phase==="Preparazione generale"){
+    main=beginner?"• LAVORO: 6 × 1 min a ritmo moderato (RPE 5/10), recupero 2 min di corsa/cammino facile. Se non hai continuità, fai solo corsa facile.":"• LAVORO: 6 × 2 min a ritmo aerobico sostenuto ma controllato (RPE 5–6/10), recupero 2 min facili. Non è una prova massimale.";
+  }else if(["pista","mezzofondo"].includes(family)){
+    main="• LAVORO: 6 × 2 min a intensità alta ma ripetibile (RPE 7–8/10), recupero 2–3 min facili. Per 60–400 m la seduta va adattata da un tecnico: questo schema non sostituisce un lavoro sprint specifico.";
+  }else if(family==="fondo breve"||family==="fondo"){
+    main=phase==="Sviluppo"?"• LAVORO: 5 × 3 min a intensità VO₂ controllata (RPE 7–8/10), recupero 2 min di corsa facile.":"• LAVORO: 3 × 8 min a soglia controllata (RPE 6–7/10), recupero 3 min facili. Devi riuscire a mantenere regolari tutte le prove.";
+  }else if(family==="fondo lungo"){
+    main=phase==="Sviluppo"?"• LAVORO: 3 × 8 min a soglia aerobica controllata (RPE 6–7/10), recupero 3 min facili.":"• LAVORO: 2 × 12 min a intensità sostenuta ma gestibile (RPE 6/10), recupero 4 min facili.";
+  }else if(family.includes("trail")||family==="ultra"){
+    main="• LAVORO: 5 × 4 min in salita a sforzo controllato (RPE 6–7/10), recupero tornando al passo/corsa facile. Se non hai salite, usa terreno ondulato. In discesa non forzare.";
+  }else{
+    main="• LAVORO: 3 × 6 min a intensità controllata (RPE 6/10), recupero 3 min facili. Adatta il numero di blocchi alla distanza e alla risposta individuale.";
+  }
+  if(beginner)main="• LAVORO: 6 × 1 min moderato (RPE 5/10), recupero 2 min facili. Se questa intensità è nuova o non hai continuità, sostituisci con corsa facile.";
+  return "OBIETTIVO: "+(profile?.focus||"sviluppare la qualità prioritaria della gara")+".\\n"+warm+"\\n"+main+"\\n"+cool+"\\n"+
+    "• CONTROLLO: usa RPE e respirazione. Ritmo e FC sono riferimenti secondari: senza soglia/zone personali affidabili non assegnare bpm o min/km standard.";
+}
+function longRunPrescription(plan,row,profile){
+  const taper=(row.phase||"").toLowerCase().includes("taper");
+  const isShort=["sprint","400","800","1500","3000-5000","10k"].includes(plan.raceType);
+  if(isShort)return "OBIETTIVO: mantenere la base aerobica senza sottrarre freschezza al lavoro specifico.\\n• 35–60 min di corsa facile, modulati sul volume già tollerato.\\n• INTENSITÀ: Z2 personale oppure RPE 3–4/10 e conversazione agevole.\\n• Niente progressione finale obbligatoria. Chiudi con 5 min facili.";
+  if(taper)return "OBIETTIVO: arrivare alla gara recuperato.\\n• Riduci la durata rispetto al lungo abituale; corsa facile e regolare, senza blocchi impegnativi.\\n• INTENSITÀ: Z1–Z2 personale o RPE 2–3/10.\\n• Non cercare di recuperare volume. Se la gara è questa settimana, questa seduta va sostituita dalla gara/attivazione prevista.";
+  const duration=plan.raceType==="marathon"?"75–120 min, solo se compatibili con il lungo attuale e il volume settimanale":plan.raceType==="half"?"60–100 min":(plan.raceType==="trail-ultra"||plan.raceType==="ultra-road")?"90–150 min per tempo sulle gambe, con dislivello/terreno specifico se pertinente":"45–80 min";
+  return "OBIETTIVO: sviluppare resistenza e abitudine alla durata.\\n• DURATA INDICATIVA: "+duration+". Non aumentare automaticamente: scegli una durata già vicina a quella che recuperi bene.\\n• INTENSITÀ: prevalentemente Z2 personale oppure RPE 3–4/10, conversazione possibile. In salita/caldo regola lo sforzo, non il passo.\\n• STRUTTURA: primi 10 min molto facili, parte centrale regolare, ultimi 5–10 min facili. Nessun finale forte obbligatorio.\\n• Dopo il lungo valuta recupero, sonno e fastidi prima di aumentare la settimana successiva.";
+}
+function specificPrescription(plan,row,profile){
+  const phase=row.phase||"";
+  if((phase.toLowerCase().includes("taper")))return "• 25–40 min facili con 4 × 20 s di allunghi sciolti, recupero completo.\\n• Gli allunghi sono facoltativi: niente affanno e nessuna fatica residua.";
+  if(plan.raceType==="marathon")return "• 15 min facili di riscaldamento.\\n• 2 × 10 min a sforzo maratona controllato (RPE 5–6/10), 5 min facili tra i blocchi.\\n• 10 min di defaticamento. Solo se hai già una base adeguata; altrimenti svolgi tutto in Z2/RPE 3–4.";
+  if(plan.raceType==="half")return "• 15 min facili.\\n• 3 × 6 min a ritmo sostenibile vicino allo sforzo mezza (RPE 6/10), recupero 3 min facili.\\n• 10 min facili finali. Deve restare controllato e ripetibile.";
+  if(["10k","3000-5000"].includes(plan.raceType))return "• 15 min facili + 3 allunghi.\\n• 4 × 4 min a sforzo gara controllato (RPE 7/10), recupero 2 min facili.\\n• 10 min di defaticamento. Se sei principiante, dimezza le ripetizioni o corri facile.";
+  if(["trail-short","trail-ultra","ultra-road"].includes(plan.raceType))return "• 40–60 min su terreno simile alla gara, se disponibile.\\n• Inserisci 4 × 4 min in salita o su fondo variabile a sforzo moderato (RPE 5–6/10), recuperando in facile.\\n• Registra durata e dislivello; cura la tecnica in discesa senza forzare.";
+  return qualityPrescription(plan,row,profile);
+}
+function strengthPrescription(profile){
+  return "• 20–35 min, 1–2 serie per esercizio, tecnica pulita e senza arrivare a cedimento.\\n• Esempi: squat a corpo libero, split squat, calf raise, ponte glutei, plank e push-up.\\n• Mantieni 2–4 ripetizioni in riserva. Evita esercizi nuovi o DOMS importanti vicino al lungo/gara.\\n• Se la forza non è già abituale, inizia con una sola seduta breve o salta: è opzionale.";
+}
+function sessionDescriptionFor(kind,plan,row,profile){
+  if(kind==="easy"||kind==="aerobic")return easyRunPrescription(plan);
+  if(kind==="recovery")return recoveryRunPrescription();
+  if(kind==="quality")return qualityPrescription(plan,row,profile);
+  if(kind==="long")return longRunPrescription(plan,row,profile);
+  if(kind==="specific")return specificPrescription(plan,row,profile);
+  if(kind==="strength")return strengthPrescription(profile);
+  if(kind==="race")return "• RISVEGLIO/ATTIVAZIONE: 10–15 min facili + mobilità dinamica, se abituale.\\n• GARA: parti controllato secondo il piano gara realistico; non inseguire un ritmo non verificato.\\n• DOPO: defaticamento camminando e recupero, alimentazione e idratazione abituali.";
+  if(kind==="mobility")return "• 15–25 min di mobilità leggera e cammino, senza dolore.\\n• Mantieni tutto facile; se serve recupero, riposo completo.";
+  return "Definisci contenuto, durata e intensità in base al tuo obiettivo e al carico che recuperi.";
+}
+
 function makeSession(id,kind,title,description,options={}){
   return {id,kind,title,description,completed:false,optional:!!options.optional,planned:options.planned!==false};
 }
@@ -165,19 +238,19 @@ function buildWeekDays(row,plan,index){
       title=row.specific||"Lavoro specifico controllato";
       description="Contenuto specifico da dosare in base alla fase, senza trasformare ogni uscita in una seduta intensa.";
     }
-    const session=makeSession("w"+row.week+"-d"+dayIndex+"-s"+slotIndex,kind,title,description);
+    const session=makeSession("w"+row.week+"-d"+dayIndex+"-s"+slotIndex,kind,title,sessionDescriptionFor(kind,plan,row,profile));
     days[dayIndex].sessions.push(session);
   });
   const strengthDay=[2,4,0,5,1,3,6].find(dayIndex=>!slots.includes(dayIndex));
   if(strengthDay!==undefined&&!isTaper){
-    days[strengthDay].sessions.push(makeSession("w"+row.week+"-d"+strengthDay+"-strength","strength","Forza complementare (opzionale)",row.strength||"Forza generale da adattare a esperienza, attrezzatura e recupero.",{optional:true,planned:false}));
+    days[strengthDay].sessions.push(makeSession("w"+row.week+"-d"+strengthDay+"-strength","strength","Forza complementare (opzionale)",sessionDescriptionFor("strength",plan,row,profile),{optional:true,planned:false}));
   }
   const raceDate=plan.date;
   if(raceDate){
     const raceDay=days.find(day=>day.date===raceDate);
     if(raceDay){
       raceDay.sessions=[];
-      raceDay.sessions.push(makeSession("w"+row.week+"-race","race","Gara obiettivo","Gestione del riscaldamento, strategia e recupero post-gara."));
+      raceDay.sessions.push(makeSession("w"+row.week+"-race","race","Gara obiettivo",sessionDescriptionFor("race",plan,row,profile)));
     }
   }
   return days;
