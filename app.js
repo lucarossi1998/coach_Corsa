@@ -129,6 +129,7 @@ function weeklyFocus(phase,profile){
 const WEEKDAY_NAMES=["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"];
 function dateKey(date){const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,"0"),d=String(date.getDate()).padStart(2,"0");return y+"-"+m+"-"+d}
 function mondayDate(date){const x=new Date(date);x.setHours(12,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function nextPlanMonday(date){const current=mondayDate(date);return date.getDay()===1?current:addCalendarDays(current,7)}
 function addCalendarDays(date,days){const x=new Date(date);x.setDate(x.getDate()+days);return x}
 function displayDate(dateString){return new Date(dateString+"T12:00:00").toLocaleDateString("it-IT",{day:"2-digit",month:"short"})}
 function currentWeekNumber(plan){
@@ -197,9 +198,10 @@ function buildRacePlan(data){
   const db=window.TRAINING_DATABASE;
   const profile=db.races.find(x=>x.id===data.raceType)||db.races.find(x=>x.id==="custom");
   const today=new Date();today.setHours(0,0,0,0);
+  const planStart=nextPlanMonday(today);
   const raceDate=new Date(data.date+"T00:00:00");
   if(!Number.isFinite(raceDate.getTime())||raceDate<=today)throw new Error("Inserisci una data futura.");
-  const total=Math.ceil((raceDate-today)/604800000);
+  const total=Math.ceil((raceDate-planStart)/604800000);
   if(total<2)throw new Error("Mancano meno di due settimane: serve un piano di mantenimento e gestione gara individuale.");
   const weeks=Math.min(total,36);
   const runDays=Number(data.runDays),level=data.level,weeklyKm=Number(data.weeklyKm);
@@ -234,7 +236,7 @@ function buildRacePlan(data){
     const longText=profile.long+(Number(data.longRun)>0?" Riferimento attuale inserito: "+data.longRun+" km.":"");
     rows.push({week:i,phase,focus:weeklyFocus(phase,profile),pattern,quality,specific,long:longText,strength,recovery,km:volumeLabel,factor});
   }
-  const plan={createdAt:new Date().toISOString(),startDate:dateKey(mondayDate(new Date())),raceType:data.raceType,raceLabel:profile.label+(data.raceType==="custom"&&data.customDistance?" · "+data.customDistance:""),customDistance:data.customDistance||"",date:data.date,level:data.level,runDays:data.runDays,weeklyKm:data.weeklyKm,longRun:data.longRun,surface:data.surface,goal:data.goal,goalTime:data.goalTime||"",weeks:total,shownWeeks:weeks,warnings,rows,profileNotes:profile.notes};
+  const plan={createdAt:new Date().toISOString(),startDate:dateKey(planStart),raceType:data.raceType,raceLabel:profile.label+(data.raceType==="custom"&&data.customDistance?" · "+data.customDistance:""),customDistance:data.customDistance||"",date:data.date,level:data.level,runDays:data.runDays,weeklyKm:data.weeklyKm,longRun:data.longRun,surface:data.surface,goal:data.goal,goalTime:data.goalTime||"",weeks:total,shownWeeks:weeks,warnings,rows,profileNotes:profile.notes};
   rows.forEach((row,index)=>{row.weekStart=dateKey(addCalendarDays(new Date(plan.startDate+"T12:00:00"),index*7));row.days=buildWeekDays(row,plan,index);row.archived=false;});
   plan.selectedWeek=currentWeekNumber(plan);
   return plan;
