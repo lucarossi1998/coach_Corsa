@@ -258,21 +258,34 @@ function buildWeekDays(row,plan,index){
 function ensureWeekSchedules(plan){
   if(!plan||!Array.isArray(plan.rows))return plan;
   if(!plan.startDate)plan.startDate=dateKey(nextPlanMonday(new Date()));
+  const legacyDescriptions=new Set([
+    "Corsa a intensità comoda. Adatta durata e contenuto al tuo carico e alle sensazioni.",
+    "Seduta prioritaria della settimana. Inserisci riscaldamento, lavoro principale e defaticamento secondo il tuo livello.",
+    "Richiamo breve e controllato. Mantieni freschezza, senza cercare fatica.",
+    "Seduta di resistenza. La durata deve essere compatibile con il volume recente e con il recupero.",
+    "Lavoro di supporto a intensità facile, con attenzione alla tecnica e al recupero.",
+    "Contenuto specifico da dosare in base alla fase, senza trasformare ogni uscita in una seduta intensa.",
+    "Forza generale da adattare a esperienza, attrezzatura e recupero.",
+    "Gestione del riscaldamento, strategia e recupero post-gara."
+  ]);
+  const profile=(window.TRAINING_DATABASE?.races||[]).find(x=>x.id===plan.raceType);
   plan.rows.forEach((row,index)=>{
     if(!row.days||row.days.length!==7)row.days=buildWeekDays(row,plan,index);
     if(!row.weekStart)row.weekStart=row.days[0]?.date||dateKey(addCalendarDays(new Date(plan.startDate+"T12:00:00"),index*7));
     if(typeof row.archived!=="boolean")row.archived=false;
-    const profile=(window.TRAINING_DATABASE?.races||[]).find(x=>x.id===plan.raceType);
-    row.days.forEach(day=>day.sessions.forEach(session=>{
-      const isGenerated=/^w\d+-d\d+-s\d+$/.test(session.id)||/^w\d+-d\d+-strength$/.test(session.id)||/^w\d+-race$/.test(session.id);
-      const isOldDefault=["Corsa a intensità comoda. Adatta durata e contenuto al tuo carico e alle sensazioni.","Seduta prioritaria della settimana. Inserisci riscaldamento, lavoro principale e defaticamento secondo il tuo livello.","Richiamo breve e controllato. Mantieni freschezza, senza cercare fatica.","Seduta di resistenza. La durata deve essere compatibile con il volume recente e con il recupero.","Lavoro di supporto a intensità facile, con attenzione alla tecnica e al recupero.","Contenuto specifico da dosare in base alla fase, senza trasformare ogni uscita in una seduta intensa.","Forza generale da adattare a esperienza, attrezzatura e recupero.","Gestione del riscaldamento, strategia e recupero post-gara."].includes(session.description);
-      if(isGenerated&&isOldDefault)session.description=sessionDescriptionFor(session.kind,plan,row,profile);
-    }));
+    row.days.forEach(day=>{
+      day.sessions.forEach(session=>{
+        // Migra soltanto il testo standard esatto; note e istruzioni personalizzate restano intatte.
+        if(legacyDescriptions.has(String(session.description||""))){
+          session.description=sessionDescriptionFor(session.kind,plan,row,profile);
+          session.instructionsVersion=2;
+        }
+      });
+    });
   });
   if(!plan.selectedWeek)plan.selectedWeek=currentWeekNumber(plan);
   return plan;
 }
-
 function buildRacePlan(data){
   const db=window.TRAINING_DATABASE;
   const profile=db.races.find(x=>x.id===data.raceType)||db.races.find(x=>x.id==="custom");
@@ -364,6 +377,7 @@ function renderRacePlan(plan){
   const root=$("planGenerated");if(!root)return;
   if(!plan){root.innerHTML="";return;}
   ensureWeekSchedules(plan);
+  localStorage.setItem("coach-race-plan",JSON.stringify(plan));
   const selected=Number(plan.selectedWeek)||currentWeekNumber(plan);
   const row=plan.rows.find(item=>item.week===selected)||plan.rows[0];
   plan.selectedWeek=row.week;
