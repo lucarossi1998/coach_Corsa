@@ -184,7 +184,7 @@ function buildWeekDays(row,plan,index){
 }
 function ensureWeekSchedules(plan){
   if(!plan||!Array.isArray(plan.rows))return plan;
-  if(!plan.startDate)plan.startDate=dateKey(mondayDate(new Date()));
+  if(!plan.startDate)plan.startDate=dateKey(nextPlanMonday(new Date()));
   plan.rows.forEach((row,index)=>{
     if(!row.days||row.days.length!==7)row.days=buildWeekDays(row,plan,index);
     if(!row.weekStart)row.weekStart=row.days[0]?.date||dateKey(addCalendarDays(new Date(plan.startDate+"T12:00:00"),index*7));
