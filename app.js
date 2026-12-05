@@ -239,7 +239,6 @@ function buildRacePlan(data){
   return plan;
 }
 function renderWeekSchedule(plan,row){
-  const root=$("planGenerated");
   const sessions=row.days.flatMap(day=>day.sessions||[]);
   const planned=sessions.filter(session=>session.planned!==false&&!session.optional);
   const completed=planned.filter(session=>session.completed).length;
@@ -269,7 +268,7 @@ function renderWeekSchedule(plan,row){
     '<label>Contenuto e note<textarea id="sessionDescription" rows="3" placeholder="Descrivi il lavoro, le indicazioni e le modifiche approvate…"></textarea></label>'+
     '<div class="session-editor-checks"><label><input id="sessionOptional" type="checkbox"> Seduta opzionale (non conteggiata nel piano)</label><label><input id="sessionCompleted" type="checkbox"> Seduta completata</label></div>'+
     '<div class="session-editor-actions"><button class="primary" type="submit">Salva seduta</button><button class="secondary" type="button" id="cancelSessionEdit">Annulla</button><button class="danger-button" type="button" id="deleteSessionEdit" hidden>Elimina seduta</button></div></form></div>';
-  root.innerHTML='<section class="week-planner-panel">'+
+  return '<section class="week-planner-panel">'+
     '<div class="week-planner-header"><div><span class="panel-kicker">PIANO SETTIMANALE</span><h3>La tua settimana</h3><p>'+esc(row.phase)+' · '+esc(displayDate(start))+' – '+esc(displayDate(end))+'</p></div><span class="week-status '+(row.archived?"archived":"")+'">'+(row.archived?"ARCHIVIATA":"IN PROGRAMMA")+'</span></div>'+
     '<div class="week-selector-row"><label>Seleziona settimana<select id="planWeekSelect">'+weekOptions+'</select></label><button type="button" class="archive-week-button" id="archiveWeekButton">'+(row.archived?"Ripristina settimana":"Archivia settimana")+'</button></div>'+
     '<div class="week-comparison-grid"><article><small>SEDUTE PREVISTE</small><strong>'+planned.length+'</strong><span>'+completed+' completate · '+percent+'%</span></article><article><small>DIARIO</small><strong>'+logged.length+'</strong><span>'+loggedKm.toFixed(1)+' km registrati</span></article><article><small>VOLUME INDICATIVO</small><strong>'+esc(row.km)+'</strong><span>Obiettivo di questa settimana</span></article></div>'+
