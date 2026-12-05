@@ -320,8 +320,103 @@ function savePlanState(plan){
   days();
 }
 
+function bindPlanInteractions(){
+  const root=$("planGenerated");
+  if(!root||root.dataset.eventsBound==="1")return;
+  root.dataset.eventsBound="1";
+  root.addEventListener("change",event=>{
+    if(event.target.id==="planWeekSelect"){
+      const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+      if(!plan)return;
+      plan.selectedWeek=Number(event.target.value)||1;
+      savePlanState(plan);
+    }
+  });
+  root.addEventListener("click",event=>{
+    const button=event.target.closest("button");
+    if(!button)return;
+    const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+    if(button.id==="removeRacePlan"){
+      localStorage.removeItem("coach-race-plan");
+      localStorage.removeItem("coach-race-settings");
+      renderRacePlan(null);days();
+      $("planBuilderStatus").textContent="Programma rimosso. Diario, libreria e note non sono stati modificati.";
+      return;
+    }
+    if(!plan)return;
+    ensureWeekSchedules(plan);
+    if(button.dataset.openWeek){
+      plan.selectedWeek=Number(button.dataset.openWeek);
+      savePlanState(plan);return;
+    }
+    if(button.id==="archiveWeekButton"){
+      const row=plan.rows.find(item=>item.week===Number(plan.selectedWeek));
+      if(row){row.archived=!row.archived;row.archivedAt=row.archived?new Date().toISOString():null;savePlanState(plan);}
+      return;
+    }
+    if(button.dataset.toggleSession){
+      const row=plan.rows.find(item=>item.week===Number(plan.selectedWeek));
+      const day=row?.days?.find(item=>item.dayIndex===Number(button.dataset.day));
+      const session=day?.sessions?.find(item=>item.id===button.dataset.toggleSession);
+      if(session){session.completed=!session.completed;session.completedAt=session.completed?new Date().toISOString():null;savePlanState(plan);}
+      return;
+    }
+    if(button.dataset.editSession){
+      const row=plan.rows.find(item=>item.week===Number(plan.selectedWeek));
+      const dayIndex=Number(button.dataset.day);
+      const session=row?.days?.find(item=>item.dayIndex===dayIndex)?.sessions?.find(item=>item.id===button.dataset.editSession);
+      if(session)openSessionEditor(plan,row.week,dayIndex,session);
+      return;
+    }
+    if(button.dataset.addSession!==undefined){
+      const row=plan.rows.find(item=>item.week===Number(plan.selectedWeek));
+      if(row)openSessionEditor(plan,row.week,Number(button.dataset.addSession),null);
+      return;
+    }
+    if(button.id==="cancelSessionEdit"){closeSessionEditor();return;}
+    if(button.id==="deleteSessionEdit"){
+      const row=plan.rows.find(item=>item.week===Number(plan.selectedWeek));
+      const oldDay=Number($("sessionOriginalDay").value),sessionId=$("sessionOriginalId").value;
+      if(row&&sessionId){
+        row.days[oldDay].sessions=row.days[oldDay].sessions.filter(item=>item.id!==sessionId);
+        savePlanState(plan);
+      }
+      return;
+    }
+  });
+  root.addEventListener("submit",event=>{
+    if(event.target.id!=="sessionEditorForm")return;
+    event.preventDefault();
+    const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+    if(!plan)return;
+    ensureWeekSchedules(plan);
+    const row=plan.rows.find(item=>item.week===Number(plan.selectedWeek));
+    if(!row)return;
+    const originalDay=$("sessionOriginalDay").value;
+    const originalId=$("sessionOriginalId").value;
+    const targetDay=Number($("sessionDay").value);
+    const oldSession=originalId&&originalDay!==""?row.days[Number(originalDay)].sessions.find(item=>item.id===originalId):null;
+    const optional=$("sessionOptional").checked;
+    const session={
+      id:originalId||("custom-"+(crypto.randomUUID?crypto.randomUUID():Date.now())),
+      kind:$("sessionKind").value,
+      title:$("sessionTitle").value.trim(),
+      description:$("sessionDescription").value.trim(),
+      completed:$("sessionCompleted").checked,
+      completedAt:$("sessionCompleted").checked?(oldSession?.completedAt||new Date().toISOString()):null,
+      optional,
+      planned:!optional
+    };
+    if(!session.title){$("sessionTitle").focus();return;}
+    if(originalId&&originalDay!=="")row.days[Number(originalDay)].sessions=row.days[Number(originalDay)].sessions.filter(item=>item.id!==originalId);
+    row.days[targetDay].sessions.push(session);
+    savePlanState(plan);
+  });
+}
+
 function initRacePlanner(){
   const form=$("racePlanForm");if(!form)return;
+  bindPlanInteractions();
   const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");
   if(settings){
     $("planRaceType").value=settings.raceType||"";
@@ -335,7 +430,7 @@ function initRacePlanner(){
     $("planGoalTime").value=settings.goalTime||"";$("planCustomDistance").value=settings.customDistance||"";
   }
   const saved=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
-  if(saved)renderRacePlan(saved);
+  if(saved){ensureWeekSchedules(saved);localStorage.setItem("coach-race-plan",JSON.stringify(saved));renderRacePlan(saved);}
   if(form.dataset.initialized==="1")return;form.dataset.initialized="1";
   form.addEventListener("submit",e=>{
     e.preventDefault();
