@@ -238,18 +238,89 @@ function buildRacePlan(data){
   plan.selectedWeek=currentWeekNumber(plan);
   return plan;
 }
+function renderWeekSchedule(plan,row){
+  const root=$("planGenerated");
+  const sessions=row.days.flatMap(day=>day.sessions||[]);
+  const planned=sessions.filter(session=>session.planned!==false&&!session.optional);
+  const completed=planned.filter(session=>session.completed).length;
+  const start=row.weekStart;
+  const end=dateKey(addCalendarDays(new Date(start+"T12:00:00"),6));
+  const logged=activityCache.filter(item=>item.date>=start&&item.date<=end);
+  const loggedKm=logged.reduce((sum,item)=>sum+(Number(item.distance)||0),0);
+  const percent=planned.length?Math.round(completed/planned.length*100):0;
+  const dayCards=row.days.map(day=>{
+    const sessionsHtml=(day.sessions||[]).map(session=>'<article class="day-session '+(session.completed?"is-complete":"")+(session.optional?" is-optional":"")+'">'+
+      '<div class="session-main"><span class="session-type '+esc(session.kind)+'">'+esc(session.kind==="quality"?"QUALITÀ":session.kind==="long"?"LUNGO":session.kind==="specific"?"SPECIFICO":session.kind==="easy"||session.kind==="aerobic"?"AEROBICO":session.kind==="strength"?"FORZA":session.kind==="race"?"GARA":session.kind.toUpperCase())+'</span>'+
+      '<strong>'+esc(session.title)+'</strong><p>'+esc(session.description||"")+'</p>'+(session.optional?'<small>Opzionale · non conteggiata tra le sedute previste</small>':'')+'</div>'+
+      '<div class="session-actions">'+
+      '<button type="button" class="session-done '+(session.completed?"done":"")+'" data-toggle-session="'+esc(session.id)+'" data-day="'+day.dayIndex+'" aria-label="'+(session.completed?"Segna come non completata":"Segna come completata")+'">'+(session.completed?"✓":"○")+'</button>'+
+      '<button type="button" class="session-edit" data-edit-session="'+esc(session.id)+'" data-day="'+day.dayIndex+'">Modifica</button>'+
+      '</div></article>').join("");
+    return '<article class="week-day-card"><header><div><span class="day-name">'+esc(day.name)+'</span><strong>'+esc(displayDate(day.date))+'</strong></div><button type="button" class="add-day-session" data-add-session="'+day.dayIndex+'">＋</button></header>'+
+      (sessionsHtml||'<div class="rest-day"><span>RECUPERO</span><strong>Riposo / recupero</strong><p>Nessuna seduta programmata. Mantieni il recupero come parte della preparazione.</p></div>')+
+      '<button type="button" class="day-add-link" data-add-session="'+day.dayIndex+'">＋ Aggiungi seduta</button></article>';
+  }).join("");
+  const weekOptions=plan.rows.map(item=>'<option value="'+item.week+'" '+(item.week===row.week?"selected":"")+'>'+("Settimana "+item.week+" · "+displayDate(item.weekStart))+(item.archived?" · Archiviata":"")+'</option>').join("");
+  const form='<div class="session-editor-panel" id="sessionEditorPanel" hidden><div class="panel-kicker">EDITOR SEDUTA</div><h3 id="sessionEditorTitle">Modifica seduta</h3><form id="sessionEditorForm">'+
+    '<input type="hidden" id="sessionOriginalDay"><input type="hidden" id="sessionOriginalId">'+
+    '<label>Giorno<select id="sessionDay">'+WEEKDAY_NAMES.map((name,index)=>'<option value="'+index+'">'+name+'</option>').join("")+'</select></label>'+
+    '<label>Tipo di seduta<select id="sessionKind"><option value="quality">Qualità</option><option value="easy">Corsa facile</option><option value="aerobic">Aerobico / tecnica</option><option value="long">Lungo</option><option value="specific">Specifico</option><option value="strength">Forza</option><option value="mobility">Mobilità / recupero</option><option value="race">Gara</option><option value="other">Altro</option></select></label>'+
+    '<label>Nome seduta<input id="sessionTitle" maxlength="100" required placeholder="Es. Fondo facile"></label>'+
+    '<label>Contenuto e note<textarea id="sessionDescription" rows="3" placeholder="Descrivi il lavoro, le indicazioni e le modifiche approvate…"></textarea></label>'+
+    '<div class="session-editor-checks"><label><input id="sessionOptional" type="checkbox"> Seduta opzionale (non conteggiata nel piano)</label><label><input id="sessionCompleted" type="checkbox"> Seduta completata</label></div>'+
+    '<div class="session-editor-actions"><button class="primary" type="submit">Salva seduta</button><button class="secondary" type="button" id="cancelSessionEdit">Annulla</button><button class="danger-button" type="button" id="deleteSessionEdit" hidden>Elimina seduta</button></div></form></div>';
+  root.innerHTML='<section class="week-planner-panel">'+
+    '<div class="week-planner-header"><div><span class="panel-kicker">PIANO SETTIMANALE</span><h3>La tua settimana</h3><p>'+esc(row.phase)+' · '+esc(displayDate(start))+' – '+esc(displayDate(end))+'</p></div><span class="week-status '+(row.archived?"archived":"")+'">'+(row.archived?"ARCHIVIATA":"IN PROGRAMMA")+'</span></div>'+
+    '<div class="week-selector-row"><label>Seleziona settimana<select id="planWeekSelect">'+weekOptions+'</select></label><button type="button" class="archive-week-button" id="archiveWeekButton">'+(row.archived?"Ripristina settimana":"Archivia settimana")+'</button></div>'+
+    '<div class="week-comparison-grid"><article><small>SEDUTE PREVISTE</small><strong>'+planned.length+'</strong><span>'+completed+' completate · '+percent+'%</span></article><article><small>DIARIO</small><strong>'+logged.length+'</strong><span>'+loggedKm.toFixed(1)+' km registrati</span></article><article><small>VOLUME INDICATIVO</small><strong>'+esc(row.km)+'</strong><span>Obiettivo di questa settimana</span></article></div>'+
+    '<div class="week-progress-track"><span style="width:'+percent+'%"></span></div>'+
+    '<div class="week-day-grid">'+dayCards+'</div>'+
+    form+
+    '<p class="week-helper">Segna manualmente le sedute completate. Il Diario mostra le attività registrate nelle stesse date: il confronto non presume che un’attività corrisponda automaticamente a una seduta.</p>'+
+    '</section>';
+}
 function renderRacePlan(plan){
   const root=$("planGenerated");if(!root)return;
   if(!plan){root.innerHTML="";return;}
+  ensureWeekSchedules(plan);
+  const selected=Number(plan.selectedWeek)||currentWeekNumber(plan);
+  const row=plan.rows.find(item=>item.week===selected)||plan.rows[0];
+  plan.selectedWeek=row.week;
   const warnings=(plan.warnings||[]).map(w=>'<li>'+esc(w)+'</li>').join("");
-  root.innerHTML='<div class="generated-plan-head"><div><span class="kind-label">BOZZA DI PREPARAZIONE</span><h3>'+esc(plan.raceLabel)+'</h3><p>Gara: '+esc(plan.date)+' · '+esc(plan.surface)+' · '+esc(plan.runDays)+' uscite/settimana · base '+esc(plan.weeklyKm)+' km · '+esc(plan.shownWeeks)+' settimane mostrate'+(plan.goalTime?' · Tempo obiettivo: '+esc(plan.goalTime):"")+'</p></div><button type="button" class="secondary" id="removeRacePlan">Rimuovi tabella</button></div>'+
+  const macroRows=plan.rows.map(item=>'<tr><td><strong>W'+item.week+'</strong><p>'+esc(displayDate(item.weekStart))+'</p><button type="button" class="macro-open-week" data-open-week="'+item.week+'">Apri settimana →</button></td><td><strong>'+esc(item.phase)+'</strong><p>'+esc(item.focus)+'</p></td><td><strong>'+esc(item.km)+'</strong></td><td>'+esc(item.pattern)+'</td><td>'+esc(item.quality)+'</td><td>'+esc(item.long)+'</td><td>'+esc(item.strength)+'<p>'+esc(item.recovery)+'</p></td></tr>').join("");
+  const weekly=renderWeekSchedule(plan,row);
+  root.innerHTML='<div class="generated-plan-head"><div><span class="kind-label">PROGRAMMA PERSONALIZZATO</span><h3>'+esc(plan.raceLabel)+'</h3><p>Gara: '+esc(plan.date)+' · '+esc(plan.surface)+' · '+esc(plan.runDays)+' uscite/settimana · base '+esc(plan.weeklyKm)+' km · '+esc(plan.shownWeeks)+' settimane</p></div><button type="button" class="secondary" id="removeRacePlan">Rimuovi programma</button></div>'+
   (warnings?'<div class="planner-warnings"><strong>Attenzioni da verificare</strong><ul>'+warnings+'</ul></div>':"")+
-  '<p class="database-note">Volume settimanale indicativo calcolato dal volume medio inserito. La curva non applica la regola del 10%: la progressione reale va corretta usando diario, risposta individuale, recupero e sintomi.</p>'+
-  '<div class="plan-table-wrap"><table class="plan-table"><thead><tr><th>Settimana</th><th>Fase e obiettivo</th><th>Volume indicativo</th><th>Struttura settimanale</th><th>Seduta prioritaria</th><th>Specificità / lungo</th><th>Forza e recupero</th></tr></thead><tbody>'+
-  plan.rows.map(r=>'<tr><td><strong>W'+r.week+'</strong></td><td><strong>'+esc(r.phase)+'</strong><p>'+esc(r.focus)+'</p></td><td><strong>'+esc(r.km)+'</strong></td><td>'+esc(r.pattern)+'</td><td>'+esc(r.quality)+'</td><td>'+esc(r.long)+'</td><td>'+esc(r.strength)+'<p>'+esc(r.recovery)+'</p></td></tr>').join("")+
-  '</tbody></table></div><p class="profile-note">'+esc(plan.profileNotes)+'</p><p class="muted">La tabella è una base di lavoro e non assegna ritmi o carichi massimali senza test e storico adeguati. La settimana conclusiva termina con la gara; il piano va rivisto se cambiano disponibilità, salute o carico tollerato.</p>';
-  $("removeRacePlan")?.addEventListener("click",()=>{localStorage.removeItem("coach-race-plan");localStorage.removeItem("coach-race-settings");renderRacePlan(null);days();$("planBuilderStatus").textContent="Tabella rimossa. Le note del programma e il diario non sono stati modificati."});
+  '<p class="database-note">Le sedute giornaliere sono una distribuzione iniziale modificabile. Volumi e contenuti devono essere adattati al carico reale, ai recuperi e alla risposta individuale.</p>'+
+  weekly+
+  '<details class="macro-overview"><summary>Vista d’insieme delle '+plan.shownWeeks+' settimane</summary><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th>Settimana</th><th>Fase e obiettivo</th><th>Volume indicativo</th><th>Struttura settimanale</th><th>Seduta prioritaria</th><th>Specificità / lungo</th><th>Forza e recupero</th></tr></thead><tbody>'+macroRows+'</tbody></table></div></details>'+
+  '<p class="profile-note">'+esc(plan.profileNotes)+'</p><p class="muted">Il programma è modificabile e non assegna ritmi o carichi massimali senza test e storico adeguati. Archiviare una settimana ne conserva la struttura e i dati: non la elimina.</p>';
 }
+function closeSessionEditor(){
+  const panel=$("sessionEditorPanel");if(panel)panel.hidden=true;
+}
+function openSessionEditor(plan,week,dayIndex,session){
+  const panel=$("sessionEditorPanel"),row=plan.rows.find(item=>item.week===week);
+  if(!panel||!row)return;
+  $("sessionEditorTitle").textContent=session?"Modifica seduta":"Aggiungi seduta";
+  $("sessionOriginalDay").value=session?String(dayIndex):"";
+  $("sessionOriginalId").value=session?session.id:"";
+  $("sessionDay").value=String(dayIndex);
+  $("sessionKind").value=session?.kind||"easy";
+  $("sessionTitle").value=session?.title||"";
+  $("sessionDescription").value=session?.description||"";
+  $("sessionOptional").checked=session?!!session.optional:false;
+  $("sessionCompleted").checked=session?!!session.completed:false;
+  $("deleteSessionEdit").hidden=!session;
+  panel.hidden=false;
+  panel.scrollIntoView({behavior:"smooth",block:"center"});
+}
+function savePlanState(plan){
+  localStorage.setItem("coach-race-plan",JSON.stringify(plan));
+  renderRacePlan(plan);
+  days();
+}
+
 function initRacePlanner(){
   const form=$("racePlanForm");if(!form)return;
   const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");
