@@ -1,4 +1,4 @@
-const DB="rimini-marathon-2027",DB_VERSION=2,STORE="activities",LIBRARY_STORE="library";let db;const $=id=>document.getElementById(id);let libraryKind="all";
+const DB="rimini-marathon-2027",DB_VERSION=2,STORE="activities",LIBRARY_STORE="library";let db;let activityCache=[];const $=id=>document.getElementById(id);let libraryKind="all";
 function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,DB_VERSION);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:"id"});s.createIndex("date","date")}if(!d.objectStoreNames.contains(LIBRARY_STORE)){const l=d.createObjectStore(LIBRARY_STORE,{keyPath:"id"});l.createIndex("kind","kind")}};r.onsuccess=()=>{db=r.result;ok(db)};r.onerror=()=>no(r.error)})}
 function readAll(store){return new Promise((ok,no)=>{const r=db.transaction(store).objectStore(store).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function writeItem(store,x){return new Promise((ok,no)=>{const r=db.transaction(store,"readwrite").objectStore(store).put(x);r.onsuccess=()=>ok();r.onerror=()=>no(r.error)})}
@@ -124,6 +124,74 @@ function weeklyFocus(phase,profile){
   if(phase.indexOf("Taper")===0)return "Ridurre il volume, conservare brevi richiami di intensità e arrivare freschi. Evitare sedute nuove o prove massimali.";
   return "Consolidare la condizione e la specificità disponibile; non tentare di recuperare in poche settimane tutta la preparazione mancante.";
 }
+
+const WEEKDAY_NAMES=["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"];
+function dateKey(date){const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,"0"),d=String(date.getDate()).padStart(2,"0");return y+"-"+m+"-"+d}
+function mondayDate(date){const x=new Date(date);x.setHours(12,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function addCalendarDays(date,days){const x=new Date(date);x.setDate(x.getDate()+days);return x}
+function displayDate(dateString){return new Date(dateString+"T12:00:00").toLocaleDateString("it-IT",{day:"2-digit",month:"short"})}
+function currentWeekNumber(plan){
+  const start=new Date((plan.startDate||dateKey(mondayDate(new Date())))+"T12:00:00");
+  const now=mondayDate(new Date());
+  return Math.max(1,Math.min(plan.shownWeeks||plan.rows.length,Math.floor((now-start)/604800000)+1));
+}
+function makeSession(id,kind,title,description,options={}){
+  return {id,kind,title,description,completed:false,optional:!!options.optional,planned:options.planned!==false};
+}
+function buildWeekDays(row,plan,index){
+  const start=addCalendarDays(new Date(plan.startDate+"T12:00:00"),index*7);
+  const days=WEEKDAY_NAMES.map((name,dayIndex)=>({dayIndex,name,date:dateKey(addCalendarDays(start,dayIndex)),sessions:[]}));
+  const runDays=Number(plan.runDays)||3;
+  const slotMap={2:[1,5],3:[1,3,6],4:[0,2,4,6],5:[0,1,3,5,6],6:[0,1,2,4,5,6],7:[0,1,2,3,4,5,6]};
+  const slots=slotMap[runDays]||slotMap[3];
+  const profile=(window.TRAINING_DATABASE?.races||[]).find(x=>x.id===plan.raceType);
+  const endurance=!["pista","mezzofondo"].includes(profile?.family);
+  const phase=row.phase||"Preparazione";
+  const isTaper=phase.toLowerCase().includes("taper");
+  slots.forEach((dayIndex,slotIndex)=>{
+    let kind="easy",title="Corsa facile / tecnica",description="Corsa a intensità comoda. Adatta durata e contenuto al tuo carico e alle sensazioni.";
+    if(slotIndex===0){
+      kind="quality";
+      title=isTaper?"Richiamo leggero pre-gara":row.quality;
+      description=isTaper?"Richiamo breve e controllato. Mantieni freschezza, senza cercare fatica.": "Seduta prioritaria della settimana. Inserisci riscaldamento, lavoro principale e defaticamento secondo il tuo livello.";
+    }else if(slotIndex===slots.length-1){
+      kind=endurance?"long":"aerobic";
+      title=endurance?(isTaper?"Fondo facile ridotto":row.long):"Aerobico di supporto / tecnica";
+      description=endurance?"Seduta di resistenza. La durata deve essere compatibile con il volume recente e con il recupero.": "Lavoro di supporto a intensità facile, con attenzione alla tecnica e al recupero.";
+    }else if(slots.length>=4&&slotIndex===Math.floor((slots.length-1)/2)&&["Sviluppo","Preparazione specifica"].includes(phase)){
+      kind="specific";
+      title=row.specific||"Lavoro specifico controllato";
+      description="Contenuto specifico da dosare in base alla fase, senza trasformare ogni uscita in una seduta intensa.";
+    }
+    const session=makeSession("w"+row.week+"-d"+dayIndex+"-s"+slotIndex,kind,title,description);
+    days[dayIndex].sessions.push(session);
+  });
+  const strengthDay=[2,4,0,5,1,3,6].find(dayIndex=>!slots.includes(dayIndex));
+  if(strengthDay!==undefined&&!isTaper){
+    days[strengthDay].sessions.push(makeSession("w"+row.week+"-d"+strengthDay+"-strength","strength","Forza complementare (opzionale)",row.strength||"Forza generale da adattare a esperienza, attrezzatura e recupero.",{optional:true,planned:false}));
+  }
+  const raceDate=plan.date;
+  if(raceDate){
+    const raceDay=days.find(day=>day.date===raceDate);
+    if(raceDay){
+      raceDay.sessions=[];
+      raceDay.sessions.push(makeSession("w"+row.week+"-race","race","Gara obiettivo","Gestione del riscaldamento, strategia e recupero post-gara."));
+    }
+  }
+  return days;
+}
+function ensureWeekSchedules(plan){
+  if(!plan||!Array.isArray(plan.rows))return plan;
+  if(!plan.startDate)plan.startDate=dateKey(mondayDate(new Date()));
+  plan.rows.forEach((row,index)=>{
+    if(!row.days||row.days.length!==7)row.days=buildWeekDays(row,plan,index);
+    if(!row.weekStart)row.weekStart=row.days[0]?.date||dateKey(addCalendarDays(new Date(plan.startDate+"T12:00:00"),index*7));
+    if(typeof row.archived!=="boolean")row.archived=false;
+  });
+  if(!plan.selectedWeek)plan.selectedWeek=currentWeekNumber(plan);
+  return plan;
+}
+
 function buildRacePlan(data){
   const db=window.TRAINING_DATABASE;
   const profile=db.races.find(x=>x.id===data.raceType)||db.races.find(x=>x.id==="custom");
@@ -165,7 +233,10 @@ function buildRacePlan(data){
     const longText=profile.long+(Number(data.longRun)>0?" Riferimento attuale inserito: "+data.longRun+" km.":"");
     rows.push({week:i,phase,focus:weeklyFocus(phase,profile),pattern,quality,specific,long:longText,strength,recovery,km:volumeLabel,factor});
   }
-  return {createdAt:new Date().toISOString(),raceType:data.raceType,raceLabel:profile.label+(data.raceType==="custom"&&data.customDistance?" · "+data.customDistance:""),customDistance:data.customDistance||"",date:data.date,level:data.level,runDays:data.runDays,weeklyKm:data.weeklyKm,longRun:data.longRun,surface:data.surface,goal:data.goal,goalTime:data.goalTime||"",weeks:total,shownWeeks:weeks,warnings,rows,profileNotes:profile.notes};
+  const plan={createdAt:new Date().toISOString(),startDate:dateKey(mondayDate(new Date())),raceType:data.raceType,raceLabel:profile.label+(data.raceType==="custom"&&data.customDistance?" · "+data.customDistance:""),customDistance:data.customDistance||"",date:data.date,level:data.level,runDays:data.runDays,weeklyKm:data.weeklyKm,longRun:data.longRun,surface:data.surface,goal:data.goal,goalTime:data.goalTime||"",weeks:total,shownWeeks:weeks,warnings,rows,profileNotes:profile.notes};
+  rows.forEach((row,index)=>{row.weekStart=dateKey(addCalendarDays(new Date(plan.startDate+"T12:00:00"),index*7));row.days=buildWeekDays(row,plan,index);row.archived=false;});
+  plan.selectedWeek=currentWeekNumber(plan);
+  return plan;
 }
 function renderRacePlan(plan){
   const root=$("planGenerated");if(!root)return;
