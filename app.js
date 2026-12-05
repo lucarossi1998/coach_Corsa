@@ -5,7 +5,7 @@ function writeItem(store,x){return new Promise((ok,no)=>{const r=db.transaction(
 function all(){return readAll(STORE).then(a=>a.sort((x,y)=>y.date.localeCompare(x.date)))}
 function allLibrary(){return readAll(LIBRARY_STORE).then(a=>a.sort((x,y)=>x.title.localeCompare(y.title,"it")))}
 async function seedLibrary(){const current=await allLibrary(),ids=new Set(current.map(x=>x.id));const starter=[...(window.STARTER_LIBRARY||[]),...((window.TRAINING_DATABASE&&window.TRAINING_DATABASE.items)||[])];for(const item of starter){if(!ids.has(item.id)){await writeItem(LIBRARY_STORE,{...item,builtin:true,createdAt:new Date().toISOString()});ids.add(item.id)}}}
-function nav(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("selected",x.dataset.go===id));window.scrollTo(0,0);if(id==="libreria")renderLibrary();if(id==="home")renderHome()}
+function nav(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("selected",x.dataset.go===id));window.scrollTo(0,0);if(id==="libreria")renderLibrary();if(id==="home")renderHome();if(id==="programma"){const saved=JSON.parse(localStorage.getItem("coach-race-plan")||"null");if(saved){ensureWeekSchedules(saved);renderRacePlan(saved);}}}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.go)));
 function renderHome(){
 const settings=JSON.parse(localStorage.getItem("coach-race-settings")||"null");
@@ -29,8 +29,8 @@ if(settings&&settings.date){
 }
 let currentWeek=0,currentRow=null;
 if(plan&&plan.createdAt&&Array.isArray(plan.rows)){
-  const elapsed=Math.max(1,Math.floor((Date.now()-new Date(plan.createdAt).getTime())/604800000)+1);
-  currentWeek=Math.min(elapsed,plan.shownWeeks||plan.rows.length);
+  currentWeek=currentWeekNumber(plan);
+  
   currentRow=plan.rows.find(row=>row.week===currentWeek)||plan.rows[plan.rows.length-1];
 }
 if($("week"))$("week").textContent=currentWeek?"W"+currentWeek+"/"+(plan.shownWeeks||plan.rows.length):"—";
@@ -48,6 +48,7 @@ if(plan&&currentRow){
 function days(){renderHome()}
 async function refresh(){
 const activities=await all();
+activityCache=activities;
 $("sessions").textContent=activities.length;
 $("totalActivities").textContent=activities.length;
 const totalKm=activities.reduce((sum,item)=>sum+(Number(item.distance)||0),0);
