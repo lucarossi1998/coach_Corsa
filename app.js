@@ -246,7 +246,7 @@ function renderWeekSchedule(plan,row){
   const start=row.weekStart;
   const end=dateKey(addCalendarDays(new Date(start+"T12:00:00"),6));
   const logged=activityCache.filter(item=>item.date>=start&&item.date<=end);
-  const loggedKm=logged.reduce((sum,item)=>sum+(Number(item.distance)||0),0);
+  const loggedKm=logged.filter(item=>item.type==="Corsa").reduce((sum,item)=>sum+(Number(item.distance)||0),0);
   const percent=planned.length?Math.round(completed/planned.length*100):0;
   const dayCards=row.days.map(day=>{
     const sessionsHtml=(day.sessions||[]).map(session=>'<article class="day-session '+(session.completed?"is-complete":"")+(session.optional?" is-optional":"")+'">'+
@@ -272,7 +272,7 @@ function renderWeekSchedule(plan,row){
   return '<section class="week-planner-panel">'+
     '<div class="week-planner-header"><div><span class="panel-kicker">PIANO SETTIMANALE</span><h3>La tua settimana</h3><p>'+esc(row.phase)+' · '+esc(displayDate(start))+' – '+esc(displayDate(end))+'</p></div><span class="week-status '+(row.archived?"archived":"")+'">'+(row.archived?"ARCHIVIATA":"IN PROGRAMMA")+'</span></div>'+
     '<div class="week-selector-row"><label>Seleziona settimana<select id="planWeekSelect">'+weekOptions+'</select></label><button type="button" class="archive-week-button" id="archiveWeekButton">'+(row.archived?"Ripristina settimana":"Archivia settimana")+'</button></div>'+
-    '<div class="week-comparison-grid"><article><small>SEDUTE PREVISTE</small><strong>'+planned.length+'</strong><span>'+completed+' completate · '+percent+'%</span></article><article><small>DIARIO</small><strong>'+logged.length+'</strong><span>'+loggedKm.toFixed(1)+' km registrati</span></article><article><small>VOLUME INDICATIVO</small><strong>'+esc(row.km)+'</strong><span>Obiettivo di questa settimana</span></article></div>'+
+    '<div class="week-comparison-grid"><article><small>SEDUTE PREVISTE</small><strong>'+planned.length+'</strong><span>'+completed+' completate · '+percent+'%</span></article><article><small>ATTIVITÀ NEL DIARIO</small><strong>'+logged.length+'</strong><span>'+loggedKm.toFixed(1)+' km di corsa</span></article><article><small>VOLUME INDICATIVO</small><strong>'+esc(row.km)+'</strong><span>Obiettivo di questa settimana</span></article></div>'+
     '<div class="week-progress-track"><span style="width:'+percent+'%"></span></div>'+
     '<div class="week-day-grid">'+dayCards+'</div>'+
     form+
