@@ -283,3 +283,18 @@ body.dark .macro-open-week{background:#2b4030;color:#d8ef93}
 .session-main>p{white-space:pre-line;line-height:1.55}
 .session-main>strong{font-size:12px;line-height:1.4}
 .session-main>p{font-size:10px}
+
+
+/* COACH ADATTIVO v18 — supporto campi Diario e storico adattamenti */
+.coach-feedback{margin:14px 0 0;padding:12px 14px;border:1px solid #dfe8d8;border-radius:13px;background:#f1f6eb;color:#405b3e;font-size:11px;line-height:1.55}
+.coach-feedback.warning,.coach-feedback.review{background:#f8f2e8;border-color:#eadfc9;color:#765a31}
+.coach-adaptation-panel{margin:14px 0;padding:16px;border:1px solid var(--cc-line);border-radius:16px;background:var(--cc-card);box-shadow:var(--cc-shadow)}
+.coach-adaptation-panel h3{margin:2px 0 10px;font-size:15px}
+.coach-adaptation-panel>p:not(.coach-adaptation-note){font-size:10px;line-height:1.5;color:var(--cc-muted);margin:7px 0}
+.coach-adaptation-panel>p strong{color:var(--cc-ink)}
+.coach-adaptation-note{font-size:9px;line-height:1.5;color:var(--cc-muted);margin:10px 0 0}
+.coach-undo-button{margin-top:7px;padding:10px 13px;font-size:10px}
+body.dark .coach-feedback{background:#26382b;border-color:#405342;color:#d9e8d1}
+body.dark .coach-feedback.warning,body.dark .coach-feedback.review{background:#403725;border-color:#665537;color:#f0dcb5}
+body.dark .coach-adaptation-panel{background:#19251e;border-color:#2b3c31}
+body.dark .coach-adaptation-panel h3,body.dark .coach-adaptation-panel>p strong{color:#edf4ec}
