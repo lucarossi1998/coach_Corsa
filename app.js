@@ -253,12 +253,12 @@
   async function importBackup(file) {
     try {
       const raw=JSON.parse(await file.text());
-      if(raw.format!=="coach-corsa-essential"||!Array.isArray(raw.sessions)||!Array.isArray(raw.activities)) throw new Error("Formato non riconosciuto");
+      if(raw.format!=="coach-corsa-essential"||raw.version!==1||!Array.isArray(raw.sessions)||!Array.isArray(raw.activities)) throw new Error("Formato non riconosciuto");
+      const validRecord=item=>item&&typeof item==="object"&&typeof item.id==="string"&&item.id.length>0&&typeof item.title==="string"&&item.title.trim().length>0&&/^\\d{4}-\\d{2}-\\d{2}$/.test(item.date)&&!Number.isNaN(fromKey(item.date).getTime());
+      const uniqueIds=items=>new Set(items.map(item=>item.id)).size===items.length;
+      if(!raw.sessions.every(validRecord)||!raw.activities.every(validRecord)||!uniqueIds(raw.sessions)||!uniqueIds(raw.activities)) throw new Error("Il backup contiene record incompleti o duplicati");
       if(!confirm("Il ripristino sostituirà i dati presenti nella nuova app. Vuoi continuare?"))return;
-      for(const s of state.sessions) await CoachDB.remove("sessions",s.id);
-      for(const a of state.activities) await CoachDB.remove("activities",a.id);
-      for(const s of raw.sessions) if(s&&s.id&&s.date&&s.title) await CoachDB.put("sessions",s);
-      for(const a of raw.activities) if(a&&a.id&&a.date&&a.title) await CoachDB.put("activities",a);
+      await CoachDB.replaceAll(raw.sessions,raw.activities);
       await reload();showToast("Backup ripristinato.");
     } catch(error) { showToast("Backup non valido: "+(error.message||"errore di lettura")); }
     $("importFile").value="";
