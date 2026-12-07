@@ -157,6 +157,6 @@ test("un carico elevato senza sedute future non inventa o sposta allenamenti", (
 
   assert.equal(result.planChanged, false);
   assert.equal(result.plan.rows[0].days.length, 1);
-  assert.match(result.message, /nessuna seduta futura modificabile/);
+  assert.match(result.message, /non ci sono sedute future modificabili/);
   assert.equal(result.state.history.length, 1);
 });
