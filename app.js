@@ -187,7 +187,7 @@
     add("Durata",session.targetDuration,activity.duration," min");
     add("Intensità",session.targetEffort,activity.effortZone,"");
     if(session.targetPace && paceFrom(activity)) add("Passo",session.targetPace,paceFrom(activity),"");
-    if(!rows.length) return '<p class="coach-note">Non ci sono obiettivi e dati sufficienti per un confronto numerico. Potrai comunque associare l'attività alla seduta.</p>';
+    if(!rows.length) return '<p class="coach-note">Non ci sono obiettivi e dati sufficienti per un confronto numerico. Potrai comunque associare questa attività alla seduta.</p>';
     return '<div class="compare-list">'+rows.map(r=>'<div class="compare-row"><span>'+esc(r[0])+'</span><strong>'+esc(r[1])+' → '+esc(r[2])+'</strong></div>').join("")+'</div>';
   }
   function openCoachForActivity(activity) {
@@ -298,7 +298,7 @@
     $("activityForm").addEventListener("submit",async e=>{
       e.preventDefault();
       const id=$("activityId").value||makeId(),old=state.activities.find(x=>x.id===id);
-      const value={id,date:$("activityDate").value,type:$("activityType").value,title:$("activityTitle").value.trim(),distance:$("activityDistance").value?Number($("activityDistance").value):null,duration:$("activityDuration").value?Number($("activityDuration").value):null,averageHr:$("activityHr").value?Number($("activityHr").value):null,effortZone:$("activityEffort").value,rpe:$("activityRpe").value?Number($("activityRpe").value):null,fatigue:$("activityFatigue").value?Number($("activityFatigue").value):null,notes:$("activityNotes").value.trim(),createdAt:old?.createdAt||new Date().toISOString()};
+      const value={id,date:$("activityDate").value,type:$("activityType").value,title:$("activityTitle").value.trim(),distance:$("activityDistance").value?Number($("activityDistance").value):null,duration:$("activityDuration").value?Number($("activityDuration").value):null,averageHr:$("activityHr").value?Number($("activityHr").value):null,effortZone:$("activityEffort").value,rpe:$("activityRpe").value?Number($("activityRpe").value):null,fatigue:$("activityFatigue").value?Number($("activityFatigue").value):null,notes:$("activityNotes").value.trim(),createdAt:old?.createdAt||new Date().toISOString(),sessionId:old?.sessionId||null};
       if(!value.date||!value.title){showToast("Inserisci data e nome dell'attività.");return}
       await CoachDB.put("activities",value);closeActivityEditor();await reload();
       if(!old)openComparisonAfterSave(value);else showToast("Attività aggiornata.");
