@@ -86,21 +86,15 @@ $("workoutForm").addEventListener("submit",async e=>{
   let coachResult=null;
   try{
     coachResult=applyCoachEngine(activity);
-    if(activity.linkedSessionId)await writeItem(STORE,activity);
   }catch(error){
-    console.error("Coach adattivo:",error);
-    coachResult={message:"Attività salvata. Il motore non è riuscito ad aggiornare il programma: nessun dato registrato è stato perso.",level:"warning"};
+    console.error("Coach assistente:",error);
+    coachResult={message:"Attività salvata. Il coach non è riuscito a completare l'analisi: il programma è rimasto invariato.",level:"warning"};
   }
   e.target.reset();
   $("date").value=dateKey(new Date());
   $("pain").value="no";
   await refresh();
-  const feedback=$("coachFeedback");
-  if(feedback){
-    feedback.textContent=coachResult?.message||"Attività salvata nel Diario.";
-    feedback.className="coach-feedback"+(coachResult?.level==="warning"?" warning":coachResult?.level==="review"?" review":"");
-    feedback.hidden=false;
-  }
+  showCoachFeedback(coachResult?.message||"Attività salvata nel Diario.",coachResult?.level||"info");
   nav("diario");
 });
 $("savePlan").onclick=()=>{localStorage.setItem("rm-plan",$("planText").value);$("planStatus").textContent="Programma salvato su questo dispositivo."};
@@ -419,13 +413,53 @@ function readCoachAdaptationState(){
 function writeCoachAdaptationState(state){
   localStorage.setItem(COACH_ADAPTATION_KEY,JSON.stringify(state));
 }
+function renderProposalCard(proposal){
+  const changes=(proposal.changes||[]).map(change=>'<li>'+esc(change)+'</li>').join("");
+  return '<article class="coach-proposal"><div class="coach-proposal-top"><span class="kind-label">IN ATTESA DELLA TUA DECISIONE</span><strong>'+esc(proposal.date||"")+'</strong></div><h4>'+esc(proposal.title||"Proposta del coach")+'</h4><p>'+esc(proposal.message||"")+'</p><p class="coach-proposal-reason">'+esc(proposal.reason||"")+'</p>'+(changes?'<ul>'+changes+'</ul>':"")+'<div class="coach-proposal-actions"><button type="button" class="primary" data-coach-decision="approve" data-proposal-id="'+esc(proposal.id)+'">Approva modifiche</button><button type="button" class="secondary" data-coach-decision="reject" data-proposal-id="'+esc(proposal.id)+'">Rifiuta</button></div></article>';
+}
 function renderAdaptationPanel(){
   const state=readCoachAdaptationState();
-  const last=state.history[0];
-  if(!last)return "";
-  const history=state.history.slice(0,4).map(item=>'<p><strong>'+esc(item.date||"")+'</strong> · '+esc(item.message||"")+'</p>').join("");
+  const pending=(state.pendingProposals||[]).map(renderProposalCard).join("");
+  const history=state.history.slice(0,5).map(item=>'<p><strong>'+esc(item.date||"")+'</strong> · '+esc(item.message||"")+'</p>').join("");
   const canUndo=state.undo&&Array.isArray(state.undo.patches)&&state.undo.patches.length>0;
-  return '<section class="coach-adaptation-panel"><div class="panel-kicker">COACH ADATTIVO</div><h3>Risposta al carico registrato</h3>'+history+(canUndo?'<button type="button" class="secondary coach-undo-button" data-undo-adaptation="1">Annulla ultimo intervento del coach</button>':'')+'<p class="coach-adaptation-note">L’annullamento ripristina solo i campi modificati dal coach e mantiene le modifiche manuali successive. La macroperiodizzazione resta invariata.</p></section>';
+  if(!pending&&!history&&!canUndo)return "";
+  return '<section class="coach-adaptation-panel"><div class="panel-kicker">COACH ASSISTENTE</div><h3>Analisi e proposte</h3>'+(pending?'<p class="coach-panel-intro">Queste modifiche sono soltanto proposte. Il programma cambia esclusivamente dopo la tua approvazione.</p>'+pending:'<p class="coach-panel-intro">Non ci sono proposte in attesa.</p>')+(history?'<details class="coach-history"><summary>Storico delle decisioni</summary>'+history+'</details>':"")+(canUndo?'<button type="button" class="secondary coach-undo-button" data-undo-adaptation="1">Annulla ultima modifica approvata</button>':'')+'<p class="coach-adaptation-note">Nessuna modifica viene applicata senza approvazione. La macroperiodizzazione non è modificabile dal coach.</p></section>';
+}
+function bindCoachActionContainer(root){
+  if(!root||root.dataset.coachActionsBound==="1")return;
+  root.dataset.coachActionsBound="1";
+  root.addEventListener("click",event=>{
+    const button=event.target.closest("[data-coach-decision]");
+    if(!button)return;
+    const decision=button.dataset.coachDecision;
+    const proposalId=button.dataset.proposalId;
+    if(proposalId)decideCoachProposal(proposalId,decision);
+  });
+}
+function showCoachFeedback(message,level){
+  const feedback=$("coachFeedback");
+  if(!feedback)return;
+  const state=readCoachAdaptationState();
+  feedback.innerHTML='<p>'+esc(message)+'</p>'+(state.pendingProposals||[]).map(renderProposalCard).join("");
+  feedback.className="coach-feedback"+(level==="warning"||level==="review"?" "+level:"");
+  feedback.hidden=false;
+}
+async function decideCoachProposal(proposalId,decision){
+  const state=readCoachAdaptationState();
+  const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+  const activities=await all();
+  const proposal=state.pendingProposals.find(item=>item.id===proposalId);
+  const activity=proposal?.activityId?activities.find(item=>item.id===proposal.activityId)||null:null;
+  const result=decision==="approve"
+    ?CoachEngine.approveProposal({state,plan,activity,proposalId})
+    :CoachEngine.rejectProposal({state,plan,activity,proposalId});
+  if(result.planChanged&&result.plan)localStorage.setItem("coach-race-plan",JSON.stringify(result.plan));
+  if(result.stateChanged)writeCoachAdaptationState(result.state);
+  if(result.activity)await writeItem(STORE,result.activity);
+  if(result.plan)renderRacePlan(result.plan);
+  days();
+  await refresh();
+  showCoachFeedback(result.message,result.ok?"info":"warning");
 }
 async function undoLastAdaptation(){
   const state=readCoachAdaptationState();
@@ -441,15 +475,14 @@ async function undoLastAdaptation(){
   renderRacePlan(result.plan);
   days();
   await refresh();
+  showCoachFeedback(result.message,"info");
 }
 function applyCoachEngine(activity){
   const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
   const state=readCoachAdaptationState();
-  const result=CoachEngine.applyActivity({activity,plan,state,today:dateKey(new Date())});
-  if(result.planChanged&&result.plan)localStorage.setItem("coach-race-plan",JSON.stringify(result.plan));
+  const result=CoachEngine.prepareActivity({activity,plan,state,today:dateKey(new Date())});
   if(result.stateChanged)writeCoachAdaptationState(result.state);
-  if(result.activity)Object.assign(activity,result.activity);
-  return {message:result.message,level:result.level,changed:result.planChanged};
+  return {message:result.message,level:result.level,proposal:result.proposal};
 }
 
 function renderRacePlan(plan){
@@ -498,6 +531,7 @@ function savePlanState(plan){
 function bindPlanInteractions(){
   const root=$("planGenerated");
   if(!root||root.dataset.eventsBound==="1")return;
+  bindCoachActionContainer(root);
   root.dataset.eventsBound="1";
   root.addEventListener("change",event=>{
     if(event.target.id==="planWeekSelect"){
@@ -630,5 +664,6 @@ $("savePlan").onclick=()=>{localStorage.setItem("rm-plan",$("planText").value);$
 $("exportBtn").onclick=async()=>{const data={app:"COACH CORSA",version:3,exportedAt:new Date().toISOString(),activities:await all(),library:await allLibrary(),plan:localStorage.getItem("rm-plan")||"",raceSettings:JSON.parse(localStorage.getItem("coach-race-settings")||"null"),generatedRacePlan:JSON.parse(localStorage.getItem("coach-race-plan")||"null"),coachAdaptation:JSON.parse(localStorage.getItem("coach-adaptation-state")||"null")};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="coach-corsa-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url)};
 $("importBtn").onclick=async()=>{const f=$("importFile").files[0];if(!f){$("dataStatus").textContent="Seleziona prima un file JSON.";return}try{const data=JSON.parse(await f.text());if(!Array.isArray(data.activities))throw Error("Formato non valido");const existing=new Set((await all()).map(x=>x.id));let n=0;for(const x of data.activities){if(x.id&&!existing.has(x.id)){await writeItem(STORE,x);n++}}const existingLib=new Set((await allLibrary()).map(x=>x.id));let m=0;if(Array.isArray(data.library)){for(const x of data.library){if(x.id&&!existingLib.has(x.id)){await writeItem(LIBRARY_STORE,x);m++}}}if(typeof data.plan==="string"&&!localStorage.getItem("rm-plan")){$("planText").value=data.plan;localStorage.setItem("rm-plan",data.plan)}if(data.raceSettings)localStorage.setItem("coach-race-settings",JSON.stringify(data.raceSettings));if(data.generatedRacePlan)localStorage.setItem("coach-race-plan",JSON.stringify(data.generatedRacePlan));if(data.coachAdaptation)localStorage.setItem("coach-adaptation-state",JSON.stringify(data.coachAdaptation));await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner();$("dataStatus").textContent="Importate "+n+" attività e "+m+" elementi della libreria nuovi."}catch(e){$("dataStatus").textContent="Impossibile importare: file non valido."}};
 $("planText").value=localStorage.getItem("rm-plan")||"";
+bindCoachActionContainer($("coachFeedback"));
 openDB().then(async()=>{await seedLibrary();days();await refresh();await renderLibrary();renderTrainingDatabase();initRacePlanner()}).catch(e=>alert("Errore archivio locale: "+e));
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
