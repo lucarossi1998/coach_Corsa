@@ -55,5 +55,21 @@
     });
   }
 
-  window.CoachDB = { open, all, put, remove };
+  async function replaceAll(sessions, activities) {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(["sessions", "activities"], "readwrite");
+      const sessionStore = tx.objectStore("sessions");
+      const activityStore = tx.objectStore("activities");
+      sessionStore.clear();
+      activityStore.clear();
+      sessions.forEach(item => sessionStore.put(item));
+      activities.forEach(item => activityStore.put(item));
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("Ripristino non riuscito"));
+      tx.onabort = () => reject(tx.error || new Error("Ripristino annullato"));
+    });
+  }
+
+  window.CoachDB = { open, all, put, remove, replaceAll };
 })();
