@@ -82,6 +82,36 @@
     return { restored, preserved };
   }
 
+  function parseDurationMinutes(value) {
+    if (value == null || value === "") return null;
+    if (typeof value === "number") return value;
+    const parts = String(value).trim().split(":").map(Number);
+    if (!parts.length || parts.some(x => !Number.isFinite(x))) return null;
+    if (parts.length === 3) return parts[0] * 60 + parts[1] + parts[2] / 60;
+    if (parts.length === 2) return parts[0] + parts[1] / 60;
+    return Number(value) || null;
+  }
+
+  function compareSession(session, activity) {
+    const targets = session.targets || {};
+    const items = [];
+    const distance = Number(activity.distance);
+    if (Number(targets.distance) > 0 && distance > 0) {
+      const delta = distance - Number(targets.distance);
+      const pct = delta / Number(targets.distance) * 100;
+      items.push({ label: "Distanza", result: distance.toFixed(2) + " / " + Number(targets.distance).toFixed(2) + " km (" + (delta > 0 ? "+" : "") + delta.toFixed(2) + " km; " + (pct > 0 ? "+" : "") + pct.toFixed(1) + "%)" });
+    }
+    const actualMinutes = parseDurationMinutes(activity.duration);
+    if (Number(targets.duration) > 0 && actualMinutes != null) {
+      const delta = actualMinutes - Number(targets.duration);
+      items.push({ label: "Durata", result: actualMinutes.toFixed(1) + " / " + Number(targets.duration).toFixed(0) + " min (" + (delta > 0 ? "+" : "") + delta.toFixed(1) + " min)" });
+    }
+    if (targets.zone && activity.effortZone) items.push({ label: "Zona", result: activity.effortZone + " eseguita · " + targets.zone + " prevista · " + (activity.effortZone === targets.zone ? "coerente" : "diversa") });
+    const actualPace = distance > 0 && actualMinutes > 0 ? actualMinutes / distance : null;
+    if (Number(targets.pace) > 0 && actualPace != null) items.push({ label: "Passo medio", result: actualPace.toFixed(2) + " vs " + Number(targets.pace).toFixed(2) + " min/km" });
+    return { items, summary: items.length ? "Confronto descrittivo: non è un giudizio automatico sulla qualità della seduta." : "Non ci sono ancora obiettivi strutturati o dati effettivi sufficienti per un confronto quantitativo." };
+  }
+
   function findSession(plan, patch) {
     if (!plan || !Array.isArray(plan.rows)) return null;
     const row = (plan.rows || []).find(item => (item.days || []).some(day => day.date === patch.dayDate));
@@ -158,8 +188,11 @@
     const patches = [];
     const changes = [];
     let activityAfter = clone(activity);
+    let comparison = null;
 
     if (matched) {
+      comparison = compareSession(matched, activity);
+      activityAfter.trainingComparison = clone(comparison);
       const before = clone(matched);
       const after = clone(matched);
       after.completed = true;
@@ -228,7 +261,7 @@
       }
     }
 
-    const activityFields = captureFields(activity, activityAfter, ["linkedSessionId", "linkedSessionTitle"]);
+    const activityFields = captureFields(activity, activityAfter, ["linkedSessionId", "linkedSessionTitle", "trainingComparison"]);
     markProcessed(state, activity.id);
 
     if (!patches.length) {
@@ -254,6 +287,7 @@
           "/10, recupero " + (activity.recovery || "non indicato") + ". Le soglie sono euristiche iniziali."
         : "È stata trovata una sola seduta compatibile, non ancora completata, nella stessa data.",
       changes,
+      comparison,
       patches,
       activityFields,
       createdAt: new Date().toISOString()
@@ -350,5 +384,5 @@
     return { state, plan, activity: restoredActivity, undone: true, message };
   }
 
-  return { normalizeState, prepareActivity, approveProposal, rejectProposal, undoLast };
+  return { normalizeState, prepareActivity, approveProposal, rejectProposal, undoLast, compareSession };
 });
