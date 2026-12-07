@@ -15,5 +15,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check JavaScript syntax
+        run: node --check app.js && node --check coach-engine.js
       - name: Run adaptive engine tests
         run: node --test tests/coach-engine.test.js
