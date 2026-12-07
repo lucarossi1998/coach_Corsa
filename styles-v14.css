@@ -310,6 +310,7 @@ body.dark .coach-adaptation-panel h3,body.dark .coach-adaptation-panel>p strong{
 .coach-proposal .coach-proposal-reason{color:var(--cc-muted)}
 .coach-proposal ul{padding-left:18px;margin:9px 0}
 .coach-proposal li{font-size:10px;line-height:1.5;margin:5px 0;color:var(--cc-ink)}
+.coach-comparison{margin:12px 0;padding:12px;border-radius:12px;background:var(--surface-2,rgba(120,120,120,.08))}.coach-comparison>strong{display:block;margin-bottom:8px}.coach-comparison p{display:flex;justify-content:space-between;gap:12px;margin:6px 0;font-size:.9rem}.coach-comparison p span{color:var(--muted)}.coach-comparison p b{text-align:right}.coach-comparison small{display:block;color:var(--muted);line-height:1.4;margin-top:8px}
 .coach-proposal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .coach-proposal-actions button{flex:1;min-width:125px;padding:10px 12px;font-size:10px}
 .coach-history{margin-top:12px;border-top:1px solid var(--cc-line);padding-top:10px}
