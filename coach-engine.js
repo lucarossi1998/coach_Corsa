@@ -15,6 +15,7 @@
   function normalizeState(value) {
     const state = value && typeof value === "object" ? clone(value) : {};
     state.history = Array.isArray(state.history) ? state.history : [];
+    state.pendingProposals = Array.isArray(state.pendingProposals) ? state.pendingProposals : [];
     state.processedActivityIds = Array.isArray(state.processedActivityIds) ? state.processedActivityIds : [];
     if (!state.undo || typeof state.undo !== "object") state.undo = null;
     return state;
@@ -53,20 +54,29 @@
       !sameValue(field.beforeValue, field.afterValue));
   }
 
+  function fieldMatches(target, field, side) {
+    const existsKey = side + "Exists";
+    const valueKey = side + "Value";
+    const exists = Object.prototype.hasOwnProperty.call(target, field.key);
+    return exists === field[existsKey] && (!exists || sameValue(target[field.key], field[valueKey]));
+  }
+
+  function writeFields(target, fields, side) {
+    for (const field of fields || []) {
+      if (field[side + "Exists"]) target[field.key] = clone(field[side + "Value"]);
+      else delete target[field.key];
+    }
+  }
+
   function restoreFields(target, fields) {
     let restored = 0;
     let preserved = 0;
     for (const field of fields || []) {
-      const currentExists = Object.prototype.hasOwnProperty.call(target, field.key);
-      const currentValue = target[field.key];
-      // Never overwrite a value that the user or another action changed after the coach.
-      if (currentExists !== field.afterExists ||
-          (currentExists && !sameValue(currentValue, field.afterValue))) {
+      if (!fieldMatches(target, field, "after")) {
         preserved++;
         continue;
       }
-      if (field.beforeExists) target[field.key] = clone(field.beforeValue);
-      else delete target[field.key];
+      writeFields(target, [field], "before");
       restored++;
     }
     return { restored, preserved };
@@ -77,48 +87,48 @@
     const row = (plan.rows || []).find(item => (item.days || []).some(day => day.date === patch.dayDate));
     const day = row && (row.days || []).find(item => item.date === patch.dayDate);
     if (!day || !Array.isArray(day.sessions)) return null;
-    let session = patch.sessionId
+    const session = patch.sessionId
       ? day.sessions.find(item => item.id === patch.sessionId)
-      : null;
-    if (!session && Number.isInteger(patch.sessionIndex)) session = day.sessions[patch.sessionIndex] || null;
+      : (Number.isInteger(patch.sessionIndex) ? day.sessions[patch.sessionIndex] : null);
     return session ? { row, day, session } : null;
   }
 
-  function applyActivity(input) {
+  function prepareActivity(input) {
     const activity = clone(input && input.activity);
     const plan = clone(input && input.plan);
     const state = normalizeState(input && input.state);
     const today = input && input.today ? input.today : new Date().toISOString().slice(0, 10);
-    const result = (message, level, planChanged, stateChanged) => ({
-      activity, plan, state, message, level,
-      planChanged: Boolean(planChanged), stateChanged: Boolean(stateChanged)
+    const result = (message, level, stateChanged, proposal = null) => ({
+      activity, plan, state, message, level, proposal,
+      planChanged: false, stateChanged: Boolean(stateChanged)
     });
 
     if (!activity || !activity.date || activity.type === "Riposo") {
-      return result("Attività non idonea all'analisi adattiva.", "info", false, false);
+      return result("Attività non idonea all'analisi adattiva.", "info", false);
     }
     if (activity.id && state.processedActivityIds.includes(activity.id)) {
-      return result("Questa attività è già stata analizzata dal coach: nessuna seconda modifica applicata.", "info", false, false);
+      return result("Questa attività è già stata analizzata dal coach: nessuna seconda proposta è stata creata.", "info", false);
     }
     if (!plan || !Array.isArray(plan.rows)) {
-      return result("Attività salvata. Non c'è un programma settimanale attivo da adattare.", "info", false, false);
+      return result("Attività salvata. Non c'è un programma settimanale attivo da analizzare: nessuna modifica è stata proposta.", "info", false);
     }
 
     const row = plan.rows.find(item => (item.days || []).some(day => day.date === activity.date));
     if (!row) {
-      return result("Attività salvata. La data non appartiene a una settimana del programma: nessun adattamento automatico applicato.", "info", false, false);
+      return result("Attività salvata. La data non appartiene a una settimana del programma: il piano resta invariato.", "info", false);
     }
     if (row.archived) {
-      return result("Attività salvata. La settimana è archiviata: il programma è stato lasciato invariato.", "info", false, false);
+      return result("Attività salvata. La settimana è archiviata: non preparo proposte su questa settimana.", "info", false);
     }
 
     const day = (row.days || []).find(item => item.date === activity.date);
-    const painReported = activity.pain === true;
-    if (painReported) {
-      const message = "Hai segnalato un dolore/fastidio. Non ho modificato né completato sedute automaticamente: valuta il sintomo e non forzare l'allenamento se persiste o peggiora.";
+    if (activity.pain === true) {
+      const message = "Hai segnalato un dolore/fastidio" +
+        (activity.painNotes ? " (" + activity.painNotes + ")" : "") +
+        ". Non preparo modifiche automatiche: evita di forzare se il sintomo persiste o peggiora e valuta la situazione prima della prossima seduta.";
       addHistory(state, { date: activity.date, level: "review", message, activityId: activity.id });
       markProcessed(state, activity.id);
-      return result(message, "review", false, true);
+      return result(message, "review", true);
     }
 
     let matched = null;
@@ -146,16 +156,16 @@
       (activity.type === "Calciotto" && rpe >= 8);
 
     const patches = [];
-    let planChanged = false;
+    const changes = [];
     let activityAfter = clone(activity);
 
     if (matched) {
       const before = clone(matched);
-      matched.completed = true;
-      matched.completedAt = new Date().toISOString();
-      matched.diaryActivityId = activity.id || null;
-      const keys = ["completed", "completedAt", "diaryActivityId"];
-      const fields = captureFields(before, matched, keys);
+      const after = clone(matched);
+      after.completed = true;
+      after.completedAt = new Date().toISOString();
+      after.diaryActivityId = activity.id || null;
+      const fields = captureFields(before, after, ["completed", "completedAt", "diaryActivityId"]);
       if (fields.length) {
         patches.push({
           dayDate: day.date,
@@ -163,10 +173,11 @@
           sessionIndex: matchedIndex,
           fields
         });
-        planChanged = true;
+        changes.push("Associare l'attività alla seduta \"" + (matched.title || "programmata") +
+          "\" del " + day.date + " e segnarla come completata.");
+        activityAfter.linkedSessionId = matched.id || null;
+        activityAfter.linkedSessionTitle = matched.title || "";
       }
-      activityAfter.linkedSessionId = matched.id || null;
-      activityAfter.linkedSessionTitle = matched.title || "";
     }
 
     let adapted = null;
@@ -182,24 +193,27 @@
       const target = future[0];
       if (target) {
         const before = clone(target.session);
+        const after = clone(target.session);
         const severe = fatigue >= 9 || (rpe >= 9 && fatigue >= 7);
         const wasLong = target.session.kind === "long";
-        target.session.originalKind = target.session.kind;
-        target.session.originalTitle = target.session.title;
-        target.session.kind = severe ? "mobility" : "easy";
-        target.session.title = severe
+        after.originalKind = target.session.kind;
+        after.originalTitle = target.session.title;
+        after.kind = severe ? "mobility" : "easy";
+        after.title = severe
           ? "Recupero al posto della seduta chiave"
-          : (wasLong ? "Fondo facile ridotto" : "Corsa facile di recupero (adattata)");
-        target.session.description = severe
-          ? "OBIETTIVO: recuperare. La seduta intensa è stata sostituita con riposo o cammino molto facile. Non recuperare il lavoro saltato. Riprendi solo quando le sensazioni sono tornate normali."
+          : (wasLong ? "Fondo facile ridotto" : "Corsa facile di recupero (proposta)");
+        after.description = severe
+          ? "PROPOSTA — OBIETTIVO: recuperare. Sostituire la seduta intensa con riposo o cammino molto facile. Non recuperare il lavoro saltato. Riprendere solo quando le sensazioni sono tornate normali."
           : (wasLong
-            ? "OBIETTIVO: ridurre il carico. Riduci la durata prevista di circa il 20–30%, resta a RPE 2–3/10 e interrompi se la fatica aumenta o compare dolore. Non recuperare i chilometri tagliati."
-            : "OBIETTIVO: assorbire il carico recente. Sostituisci il lavoro qualitativo con corsa facile breve a RPE 2–3/10, senza progressioni né allunghi. Se la fatica non migliora, scegli riposo.");
-        target.session.autoAdaptedByCoach = true;
-        target.session.autoAdaptationReason = "Carico percepito elevato registrato il " + activity.date +
+            ? "PROPOSTA — OBIETTIVO: ridurre il carico. Ridurre la durata prevista di circa il 20–30%, restare a RPE 2–3/10 e interrompere se la fatica aumenta o compare dolore. Non recuperare i chilometri tagliati."
+            : "PROPOSTA — OBIETTIVO: assorbire il carico recente. Sostituire il lavoro qualitativo con corsa facile breve a RPE 2–3/10, senza progressioni né allunghi. Se la fatica non migliora, scegliere riposo.");
+        after.autoAdaptedByCoach = true;
+        after.autoAdaptationReason = "Proposta generata dal coach dopo l'attività del " + activity.date +
           " (RPE " + (activity.rpe ?? "n.d.") + ", fatica " + (activity.fatigue ?? "n.d.") + "/10).";
-        const keys = ["originalKind", "originalTitle", "kind", "title", "description", "autoAdaptedByCoach", "autoAdaptationReason"];
-        const fields = captureFields(before, target.session, keys);
+        const fields = captureFields(before, after, [
+          "originalKind", "originalTitle", "kind", "title", "description",
+          "autoAdaptedByCoach", "autoAdaptationReason"
+        ]);
         if (fields.length) {
           patches.push({
             dayDate: target.day.date,
@@ -208,49 +222,103 @@
             fields
           });
           adapted = target;
-          planChanged = true;
+          changes.push("Alleggerire la seduta chiave del " + target.day.date + ": " +
+            target.session.title + " → " + after.title + ".");
         }
       }
     }
 
     const activityFields = captureFields(activity, activityAfter, ["linkedSessionId", "linkedSessionTitle"]);
-    if (patches.length) {
-      const parts = [];
-      if (matched) parts.push("seduta del " + activity.date + " associata e segnata completata");
-      if (adapted) parts.push("seduta del " + adapted.day.date + " alleggerita automaticamente");
-      const message = "Coach: " + parts.join("; ") + ". Motivo: " +
-        (adapted ? "carico percepito elevato; ho ridotto il prossimo stimolo chiave." :
-          "registrazione compatibile con la seduta prevista.") +
-        " La macroperiodizzazione non è stata modificata.";
-      addHistory(state, { date: activity.date, level: "applied", message, activityId: activity.id });
-      state.undo = {
-        activityId: activity.id || null,
-        patches,
-        activityFields,
-        createdAt: new Date().toISOString()
-      };
-      markProcessed(state, activity.id);
-      return {
-        activity: activityAfter, plan, state, message, level: "applied",
-        planChanged, stateChanged: true
-      };
-    }
+    markProcessed(state, activity.id);
 
-    if (highLoad) {
-      const message = "Carico elevato registrato, ma non ci sono sedute future modificabili in questa settimana. Non ho recuperato né spostato allenamenti.";
+    if (!patches.length) {
+      const message = highLoad
+        ? "Ho rilevato un carico percepito elevato, ma non trovo una seduta futura modificabile in questa settimana. Il programma resta invariato."
+        : "Attività salvata. Non ho trovato una seduta programmata univoca da associare e non ci sono segnali sufficienti per proporre un adattamento.";
       addHistory(state, { date: activity.date, level: "info", message, activityId: activity.id });
-      markProcessed(state, activity.id);
-      return result(message, "info", false, true);
+      return result(message, "info", true);
     }
 
-    if (matched) {
-      const message = "Attività associata alla seduta del " + activity.date + " e segnata completata. La macroperiodizzazione non è stata modificata.";
-      addHistory(state, { date: activity.date, level: "applied", message, activityId: activity.id });
-      markProcessed(state, activity.id);
-      return result(message, "applied", false, true);
+    const message = highLoad
+      ? "Ho preparato una proposta perché il carico percepito risulta elevato. Nessuna seduta è stata modificata."
+      : "Ho preparato una proposta per associare l'attività alla seduta programmata. Nessuna seduta è stata modificata.";
+    const proposal = {
+      id: String(activity.id || ("activity-" + Date.now())) + "-proposal",
+      activityId: activity.id || null,
+      date: activity.date,
+      title: highLoad ? "Proposta di adattamento del carico" : "Proposta di associazione attività",
+      message,
+      reason: highLoad
+        ? "Segnali registrati: RPE " + (activity.rpe ?? "non indicato") +
+          "/10, fatica generale " + (activity.fatigue ?? "non indicata") +
+          "/10, recupero " + (activity.recovery || "non indicato") + ". Le soglie sono euristiche iniziali."
+        : "È stata trovata una sola seduta compatibile, non ancora completata, nella stessa data.",
+      changes,
+      patches,
+      activityFields,
+      createdAt: new Date().toISOString()
+    };
+    state.pendingProposals.unshift(proposal);
+    return result(message, "proposal", true, proposal);
+  }
+
+  function approveProposal(input) {
+    const state = normalizeState(input && input.state);
+    const plan = clone(input && input.plan);
+    const activity = clone(input && input.activity);
+    const proposalIndex = state.pendingProposals.findIndex(item => item.id === input.proposalId);
+    if (proposalIndex < 0) {
+      return { state, plan, activity, ok: false, planChanged: false, stateChanged: false,
+        message: "La proposta non è più disponibile: aggiorna la schermata e controlla lo storico." };
+    }
+    const proposal = state.pendingProposals[proposalIndex];
+    const located = [];
+    let conflict = !plan || !Array.isArray(plan.rows);
+    for (const patch of proposal.patches || []) {
+      const found = findSession(plan, patch);
+      if (!found || !(patch.fields || []).every(field => fieldMatches(found.session, field, "before"))) {
+        conflict = true;
+        break;
+      }
+      located.push({ found, fields: patch.fields || [] });
+    }
+    const activityConflict = proposal.activityFields?.length &&
+      (!activity || (proposal.activityId && activity.id !== proposal.activityId) ||
+       !proposal.activityFields.every(field => fieldMatches(activity, field, "before")));
+    if (conflict || activityConflict) {
+      state.pendingProposals.splice(proposalIndex, 1);
+      const message = "Non ho applicato la proposta: il programma o l'attività sono cambiati dopo la sua creazione. Ho evitato di sovrascrivere modifiche successive. Riesamina la settimana e registra una nuova analisi.";
+      addHistory(state, { date: proposal.date, level: "conflict", message, activityId: proposal.activityId });
+      return { state, plan, activity, ok: false, planChanged: false, stateChanged: true, message };
     }
 
-    return result("Attività salvata. Non ho trovato una seduta programmata univoca da associare e non ci sono segnali sufficienti per modificare il piano.", "info", false, false);
+    for (const item of located) writeFields(item.found.session, item.fields, "after");
+    if (activity && proposal.activityFields?.length) writeFields(activity, proposal.activityFields, "after");
+    state.pendingProposals.splice(proposalIndex, 1);
+    state.undo = {
+      activityId: proposal.activityId,
+      patches: clone(proposal.patches || []),
+      activityFields: clone(proposal.activityFields || []),
+      createdAt: new Date().toISOString()
+    };
+    const message = "Proposta approvata. Ho applicato soltanto le modifiche mostrate: " +
+      (proposal.changes || []).join(" ") + " La macroperiodizzazione è rimasta invariata.";
+    addHistory(state, { date: proposal.date, level: "approved", message, activityId: proposal.activityId });
+    return { state, plan, activity, ok: true, planChanged: located.length > 0, stateChanged: true, message };
+  }
+
+  function rejectProposal(input) {
+    const state = normalizeState(input && input.state);
+    const proposalIndex = state.pendingProposals.findIndex(item => item.id === input.proposalId);
+    if (proposalIndex < 0) {
+      return { state, ok: false, stateChanged: false, planChanged: false,
+        message: "La proposta non è più disponibile." };
+    }
+    const proposal = state.pendingProposals.splice(proposalIndex, 1)[0];
+    const message = "Proposta rifiutata. Il programma e la macroperiodizzazione non sono stati modificati.";
+    addHistory(state, { date: proposal.date, level: "rejected", message, activityId: proposal.activityId });
+    return { state, plan: clone(input && input.plan), activity: clone(input && input.activity),
+      ok: true, stateChanged: true, planChanged: false, message };
   }
 
   function undoLast(input) {
@@ -276,11 +344,11 @@
       restoreFields(restoredActivity, undo.activityFields || []);
     }
     state.undo = null;
-    const message = "Ultimo intervento del coach annullato: ripristinate " + restored +
+    const message = "Ultimo intervento approvato del coach annullato: ripristinate " + restored +
       " proprietà; mantenute " + preserved + " modifiche successive.";
     addHistory(state, { date: new Date().toISOString().slice(0, 10), level: "info", message });
     return { state, plan, activity: restoredActivity, undone: true, message };
   }
 
-  return { normalizeState, applyActivity, undoLast };
+  return { normalizeState, prepareActivity, approveProposal, rejectProposal, undoLast };
 });
