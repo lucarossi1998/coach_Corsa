@@ -1,105 +1,127 @@
 <!doctype html>
 <html lang="it">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f4f6f3"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles-v14.css">
-<title>Coach Corsa · Running Training</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Coach Corsa · Essential</title>
 </head>
 <body>
-<header class="top"><div><span class="eyebrow">RUNNING TRAINING PLATFORM</span><h1><b>COACH CORSA</b></h1><p>Pianifica. Allenati. Migliora.</p></div><button id="themeBtn" class="round" aria-label="Cambia tema">◐</button></header>
-<main>
-<section id="home" class="view active">
-<div class="hero home-hero">
-  <div class="hero-copy">
-    <span class="eyebrow light" id="homeHeroEyebrow">RUNNING PROFILE</span>
-    <h2 id="homeRaceTitle">Ogni gara.<br>Un nuovo percorso.</h2>
-    <p id="homeRaceSubtitle">Dalla prima corsa al prossimo grande obiettivo.</p>
+  <div class="app-shell">
+    <header class="topbar">
+      <div><p class="eyebrow">IL TUO RUNNING COACH</p><h1>Coach Corsa</h1></div>
+      <button class="icon-button" id="themeToggle" aria-label="Cambia tema" title="Cambia tema">◐</button>
+    </header>
+
+    <main>
+      <section class="screen active" id="screen-home">
+        <div class="welcome">
+          <p class="eyebrow" id="todayLabel"></p>
+          <h2 id="greeting">Buonasera!</h2>
+          <p class="subtitle">La tua preparazione, senza complicazioni.</p>
+        </div>
+
+        <article class="card next-card" id="nextSession">
+          <p class="eyebrow">PROSSIMO ALLENAMENTO</p>
+          <div class="empty-next"><h3>Nessuna seduta programmata</h3><p>Aggiungi il tuo prossimo allenamento per visualizzarlo qui.</p><button class="button button-dark" data-go="program">Apri programma</button></div>
+        </article>
+
+        <div class="metric-grid">
+          <article class="card metric"><span>KM SETTIMANALI</span><strong id="homeKm">0,0</strong><small>Registrati nel Diario</small></article>
+          <article class="card metric"><span>SEDUTE COMPLETATE</span><strong id="homeDone">0/0</strong><small>Nel Programma</small></article>
+        </div>
+
+        <div class="section-heading"><h2>Attività recenti</h2><button class="text-button" data-go="diary">Vedi tutto</button></div>
+        <div id="homeRecent" class="stack"><div class="empty-state">Le attività che registrerai appariranno qui.</div></div>
+      </section>
+
+      <section class="screen" id="screen-program">
+        <div class="page-heading"><p class="eyebrow">PIANIFICAZIONE</p><h2>Programma</h2><p class="subtitle">La tua settimana, organizzata giorno per giorno.</p></div>
+        <div class="week-switch"><button class="icon-button" id="prevWeek" aria-label="Settimana precedente">‹</button><strong id="programWeek"></strong><button class="icon-button" id="nextWeek" aria-label="Settimana successiva">›</button></div>
+        <div id="weekSessions" class="stack"><div class="empty-state">Nessuna seduta programmata in questa settimana.</div></div>
+        <button class="button primary full" id="addSession">＋ Aggiungi seduta</button>
+
+        <form class="card editor hidden" id="sessionForm">
+          <div class="editor-heading"><h3 id="sessionFormTitle">Nuova seduta</h3><button type="button" class="text-button" id="cancelSession">Chiudi</button></div>
+          <input type="hidden" id="sessionId">
+          <label>Data<input type="date" id="sessionDate" required></label>
+          <label>Tipologia<select id="sessionType"><option value="run">Corsa</option><option value="strength">Forza</option><option value="football">Calcio</option><option value="rest">Riposo</option><option value="other">Altro</option></select></label>
+          <label>Nome seduta<input id="sessionTitle" maxlength="70" placeholder="Es. Corsa facile" required></label>
+          <div class="form-grid">
+            <label>Distanza (km)<input type="number" id="targetDistance" min="0" step="0.1" inputmode="decimal" placeholder="Facoltativa"></label>
+            <label>Durata (min)<input type="number" id="targetDuration" min="0" step="1" inputmode="numeric" placeholder="Facoltativa"></label>
+            <label>Passo (min/km)<input id="targetPace" placeholder="Es. 5:20"></label>
+            <label>Intensità<select id="targetEffort"><option value="">Non specificata</option><option>Z1</option><option>Z2</option><option>Z3</option><option>Z4</option><option>Z5</option></select></label>
+          </div>
+          <label>Indicazioni<textarea id="sessionNotes" rows="3" placeholder="Riscaldamento, lavoro centrale, recuperi..."></textarea></label>
+          <button class="button primary full" type="submit">Salva seduta</button>
+        </form>
+      </section>
+
+      <section class="screen" id="screen-diary">
+        <div class="page-heading"><p class="eyebrow">ALLENAMENTI SVOLTI</p><h2>Diario</h2><p class="subtitle">Registra quello che hai fatto davvero.</p></div>
+        <button class="button primary full" id="addActivity">＋ Registra attività</button>
+        <form class="card editor hidden" id="activityForm">
+          <div class="editor-heading"><h3 id="activityFormTitle">Nuova attività</h3><button type="button" class="text-button" id="cancelActivity">Chiudi</button></div>
+          <input type="hidden" id="activityId">
+          <label>Data<input type="date" id="activityDate" required></label>
+          <label>Tipologia<select id="activityType"><option value="run">Corsa</option><option value="strength">Forza</option><option value="football">Calcio</option><option value="other">Altro</option></select></label>
+          <label>Nome attività<input id="activityTitle" maxlength="70" placeholder="Es. Corsa facile" required></label>
+          <div class="form-grid">
+            <label>Distanza (km)<input type="number" id="activityDistance" min="0" step="0.01" inputmode="decimal"></label>
+            <label>Durata (minuti)<input type="number" id="activityDuration" min="0" step="0.1" inputmode="decimal"></label>
+            <label>FC media (bpm)<input type="number" id="activityHr" min="0" max="240" inputmode="numeric"></label>
+            <label>Intensità<select id="activityEffort"><option value="">Non specificata</option><option>Z1</option><option>Z2</option><option>Z3</option><option>Z4</option><option>Z5</option></select></label>
+            <label>RPE (1–10)<input type="number" id="activityRpe" min="1" max="10" inputmode="numeric"></label>
+            <label>Fatica (1–10)<input type="number" id="activityFatigue" min="1" max="10" inputmode="numeric"></label>
+          </div>
+          <label>Note<textarea id="activityNotes" rows="3" placeholder="Sensazioni, eventuali fastidi..."></textarea></label>
+          <button class="button primary full" type="submit">Salva attività</button>
+        </form>
+        <div class="section-heading"><h2>Storico</h2><span class="muted" id="activityCount">0 attività</span></div>
+        <div id="diaryList" class="stack"><div class="empty-state">Non hai ancora registrato attività.</div></div>
+      </section>
+
+      <section class="screen" id="screen-progress">
+        <div class="page-heading"><p class="eyebrow">IL TUO ANDAMENTO</p><h2>Progressi</h2><p class="subtitle">Dati reali, senza statistiche inutili.</p></div>
+        <div class="metric-grid">
+          <article class="card metric"><span>KM TOTALI</span><strong id="totalKm">0,0</strong><small>Attività di corsa</small></article>
+          <article class="card metric"><span>ATTIVITÀ</span><strong id="totalActivities">0</strong><small>Registrate nel Diario</small></article>
+          <article class="card metric"><span>SEDUTE COMPLETATE</span><strong id="totalCompleted">0</strong><small>Nel Programma</small></article>
+          <article class="card metric"><span>ULTIMA ATTIVITÀ</span><strong class="date-value" id="lastActivity">—</strong><small>Dal Diario</small></article>
+        </div>
+        <div class="section-heading"><h2>Km per settimana</h2></div>
+        <div id="weeklyProgress" class="stack"><div class="empty-state">Le statistiche appariranno dopo le prime attività.</div></div>
+        <div class="section-heading"><h2>Dati e backup</h2></div>
+        <article class="card backup-card"><p>Esporta una copia dei tuoi programmi e delle attività, oppure ripristina un backup precedente.</p><div class="button-row"><button class="button secondary" id="exportData">Esporta backup</button><button class="button secondary" id="importData">Importa backup</button><input type="file" id="importFile" accept="application/json,.json" hidden></div></article>
+      </section>
+    </main>
+
+    <nav class="tab-bar" aria-label="Navigazione principale">
+      <button class="tab active" data-tab="home"><span class="tab-icon">⌂</span>Home</button>
+      <button class="tab" data-tab="program"><span class="tab-icon">▦</span>Programma</button>
+      <button class="tab" data-tab="diary"><span class="tab-icon">▤</span>Diario</button>
+      <button class="tab" data-tab="progress"><span class="tab-icon">⌁</span>Progressi</button>
+    </nav>
   </div>
-  <div class="days" id="homeCountdown" hidden><strong id="days">—</strong><small>GIORNI ALLA GARA</small></div>
-</div>
-<div class="section-head"><h2>Il tuo riepilogo</h2><span class="pill">TRAINING OVERVIEW</span></div>
-<div class="stats">
-  <article><small>SETTIMANA</small><strong id="week">—</strong><span>Del programma</span></article>
-  <article><small>KM SETTIMANALI</small><strong id="kms">0.0</strong><span>Registrati</span></article>
-  <article><small>SEDUTE</small><strong id="sessions">0</strong><span>Nel diario</span></article>
-</div>
-<div class="panel home-next-panel">
-  <div class="panel-title"><h3 id="homePanelTitle">Da dove vuoi iniziare?</h3><span>↗</span></div>
-  <p id="homePanelCopy">Imposta una gara per costruire la tua preparazione, oppure registra la tua prima attività.</p>
-  <div class="home-actions"><button class="primary" id="homePrimaryAction" data-go="programma">＋ Imposta una gara</button><button class="secondary" data-go="diario">Registra allenamento</button></div>
-</div>
-<div class="panel home-recent-panel"><div class="panel-title"><h3>Ultime attività</h3><button class="text-action" data-go="diario">Apri diario ↗</button></div><div id="homeRecent"><p class="muted">Le attività che registri compariranno qui.</p></div></div>
-<div class="notice home-notice">Un unico spazio per programmare, allenarti e monitorare i progressi: pista, strada, trail e ultra.</div>
-</section>
-<section id="programma" class="view"><div class="section-head"><h2>Programma</h2><span class="pill">RACE PLANNER</span></div>
-<div class="panel planner-panel"><h3>Costruisci la tua preparazione</h3><p>Scegli distanza, data e livello. La tabella sarà costruita intorno alla tua disponibilità e al carico che stai già tollerando.</p>
-<form id="racePlanForm">
-<div class="two"><label>Tipo di gara<select id="planRaceType"><option value="" selected disabled>Seleziona la gara</option><option value="sprint">Velocità 60–200 m</option><option value="400">400 m</option><option value="800">800 m</option><option value="1500">1500 m / Miglio</option><option value="3000-5000">3000–5000 m</option><option value="10k">10 km</option><option value="half">Mezza maratona</option><option value="marathon">Maratona</option><option value="trail-short">Trail fino a 30 km</option><option value="trail-ultra">Trail / Ultra oltre 30 km</option><option value="ultra-road">Ultra strada 50 km e oltre</option><option value="custom">Distanza personalizzata</option></select></label>
-<label>Data della gara<input id="planRaceDate" type="date" required></label></div>
-<div class="two"><label>Esperienza<select id="planLevel"><option value="beginner">Principiante / rientro</option><option value="recreational" selected>Amatore regolare</option><option value="intermediate">Intermedio</option><option value="advanced">Avanzato</option></select></label>
-<label>Uscite di corsa a settimana<select id="planRunDays"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label></div>
-<div class="two"><label>Volume medio attuale (km/settimana)<input id="planWeeklyKm" type="number" min="1" max="300" step="0.5" placeholder="Es. 25" required></label>
-<label>Lungo attuale (km, facoltativo)<input id="planLongRun" type="number" min="0" max="100" step="0.5" placeholder="Es. 10"></label></div>
-<div class="two"><label>Superficie prevalente<select id="planSurface"><option value="road">Strada</option><option value="track">Pista</option><option value="trail">Trail / montagna</option><option value="mixed">Mista</option></select></label>
-<label>Obiettivo gara<select id="planGoal"><option value="finish">Completare / gestire bene</option><option value="performance">Migliorare la prestazione</option><option value="time">Raggiungere un tempo obiettivo</option></select></label></div>
-<label>Tempo obiettivo (facoltativo)<input id="planGoalTime" type="text" placeholder="Es. 45:00, 1:45:00, 3:00:00"></label><label>Nome/distanza personalizzata (facoltativo)<input id="planCustomDistance" type="text" placeholder="Es. 15 km, 100 km, 6 ore"></label>
-<button class="primary" type="submit">Genera il mio programma <span aria-hidden="true">→</span></button></form>
-<p class="muted" id="planBuilderStatus" aria-live="polite"></p><div id="planGenerated"></div>
-</div>
-<div class="panel"><h3>Note e decisioni</h3><p>Annota le modifiche approvate, le sensazioni e le decisioni prese durante la preparazione.</p><textarea id="planText" placeholder="Note, programma approvato, modifiche e decisioni…"></textarea><button class="primary" id="savePlan">Salva note del programma</button><p class="muted" id="planStatus"></p></div></section>
-<section id="diario" class="view">
-<div class="section-head"><div><h2>Diario</h2><p class="view-subtitle">Registra le sedute e ascolta le risposte del tuo corpo.</p></div><span class="pill">TRAINING LOG</span></div>
-<div class="panel diary-form-panel"><div class="panel-kicker">NUOVA REGISTRAZIONE</div><h3>Com'è andato l'allenamento?</h3>
-<form id="workoutForm">
-<label>Tipo di attività<select id="type"><option>Corsa</option><option>Calisthenics</option><option>Calciotto</option><option>Riposo</option><option>Altro</option></select></label>
-<div class="two"><label>Data<input id="date" type="date" required></label><label>Distanza (km)<input id="distance" type="number" min="0" step="0.01" placeholder="Es. 8.5"></label></div>
-<div class="two"><label>Durata<input id="duration" placeholder="Es. 00:45:20"></label><label>Frequenza cardiaca media<input id="hr" type="number" min="0" placeholder="bpm"></label></div><label>Zona/intensità effettiva (facoltativa)<select id="effortZone"><option value="">Non indicata</option><option value="Z1">Z1</option><option value="Z2">Z2</option><option value="Z3">Z3</option><option value="Z4">Z4</option><option value="Z5">Z5</option></select></label>
-<div class="two"><label>RPE · fatica percepita<select id="rpe"><option value="">Non indicato</option><option value="1">1 / 10 · minimo</option><option value="2">2 / 10</option><option value="3">3 / 10</option><option value="4">4 / 10</option><option value="5">5 / 10</option><option value="6">6 / 10</option><option value="7">7 / 10</option><option value="8">8 / 10</option><option value="9">9 / 10</option><option value="10">10 / 10 · massimale</option></select></label><label>Fatica generale<select id="fatigue"><option value="">Non indicata</option><option value="1">1 / 10</option><option value="2">2 / 10</option><option value="3">3 / 10</option><option value="4">4 / 10</option><option value="5">5 / 10</option><option value="6">6 / 10</option><option value="7">7 / 10</option><option value="8">8 / 10</option><option value="9">9 / 10</option><option value="10">10 / 10</option></select></label></div>
-<div class="two"><label>Recupero percepito<select id="recovery"><option value="">Non indicato</option><option value="good">Buono</option><option value="normal">Nella norma</option><option value="poor">Scarso</option></select></label><label>Dolore o fastidio durante/dopo?<select id="pain"><option value="no">No</option><option value="yes">Sì</option></select></label></div>
-<label>Zona del dolore / fastidio (facoltativo)<input id="painNotes" maxlength="160" placeholder="Es. ginocchio destro, tendine…"></label>
-<label>Note e sensazioni<textarea id="notes" placeholder="Qualità della seduta, condizioni, dettagli utili…"></textarea></label>
-<button class="primary" type="submit">Salva attività <span aria-hidden="true">→</span></button>
-</form><p id="coachFeedback" class="coach-feedback" aria-live="polite" hidden></p></div>
-<div class="section-head"><h2>Storico attività</h2><span class="pill">RECENTI</span></div><div id="workouts" class="entries"></div>
-</section>
-<section id="libreria" class="view">
-<div class="section-head"><h2>Libreria</h2><span class="pill" id="libraryCount">— SCHEDE</span></div>
-<p class="intro">Esplora sedute, metodi e riferimenti tecnici. Le schede sono il materiale di base per costruire ogni programma.</p>
-<div class="panel library-tools">
-<label>Cerca nella libreria<input id="librarySearch" type="search" placeholder="Es. soglia, lungo, norvegese…"></label>
-<div class="filter-row"><button class="filter-chip selected" data-library-kind="all">Tutto</button><button class="filter-chip" data-library-kind="workout">Allenamenti</button><button class="filter-chip" data-library-kind="method">Metodologie</button><button class="filter-chip" data-library-kind="research">Studi archiviati</button></div>
-<label>Categoria<select id="libraryCategory"><option value="all">Tutte le categorie</option></select></label>
-</div>
-<section class="panel database-panel"><div class="research-heading"><div><h3>Training knowledge</h3><p>Metodologie, sedute, profili gara e riferimenti scientifici, con indicazione dei limiti delle evidenze.</p></div><span class="research-provider">RUNNING KNOWLEDGE</span></div><p class="database-count" id="trainingSourceCount"></p><div id="trainingRaceProfiles" class="race-profile-grid"></div><details class="database-sources"><summary>Bibliografia e riferimenti</summary><div id="trainingSources"></div></details><p class="database-note">Le fonti descrivono popolazioni e contesti diversi. Le evidenze sugli atleti élite non vengono trasferite automaticamente agli amatori. Le indicazioni sono modelli da adattare, non prescrizioni mediche.</p></section><div id="libraryList" class="library-list"></div>
-<details class="panel add-library" id="add-library">
-<summary>＋ Aggiungi un elemento personale</summary>
-<form id="libraryForm">
-<label>Tipo<select id="newLibraryKind"><option value="workout">Allenamento singolo</option><option value="method">Metodologia / programma</option></select></label>
-<label>Nome<input id="newLibraryTitle" required maxlength="90" placeholder="Es. Progressivo medio"></label>
-<label>Categoria<input id="newLibraryCategory" required maxlength="50" placeholder="Es. Ritmo gara"></label>
-<label>Descrizione<textarea id="newLibrarySummary" required placeholder="A cosa serve?"></textarea></label>
-<label>Struttura / contenuto<textarea id="newLibraryStructure" placeholder="Descrivi le fasi o i principi…"></textarea></label>
-<label>Note di adattamento<textarea id="newLibraryAdaptation" placeholder="Livello, precauzioni e quando usarlo…"></textarea></label>
-<label>Fonte o riferimento<input id="newLibrarySource" placeholder="Titolo, autore o organizzazione (facoltativo)"></label>
-<label>Link fonte<input id="newLibraryUrl" type="url" placeholder="https://… (facoltativo)"></label>
-<button class="primary" type="submit">Salva nella libreria</button>
-</form>
-</details>
-<div class="notice">La banca dati include riferimenti e modelli metodologici. Le schede importate in passato restano archiviate: nessuna attività o fonte già salvata viene cancellata.</div>
-</section>
-<section id="progressi" class="view">
-<div class="section-head"><div><h2>Progressi</h2><p class="view-subtitle">La continuità, settimana dopo settimana.</p></div><span class="pill">PERFORMANCE</span></div>
-<div class="stats progress-stats"><article><small>KM TOTALI</small><strong id="totalKm">0</strong><span>Nel diario</span></article><article><small>ATTIVITÀ</small><strong id="totalActivities">0</strong><span>Registrate</span></article><article><small>ULTIMA ATTIVITÀ</small><strong id="lastRun">—</strong><span>Data</span></article></div>
-<div class="panel"><div class="panel-kicker">IL TUO ANDAMENTO</div><h3>Storico recente</h3><p class="muted">I riepiloghi si aggiornano in base alle attività che registri.</p><div id="history"></div></div>
-</section>
-<section id="dati" class="view">
-<div class="section-head"><div><h2>Dati e backup</h2><p class="view-subtitle">I tuoi allenamenti e programmi restano sotto il tuo controllo.</p></div><span class="pill">YOUR DATA</span></div>
-<div class="panel data-panel"><div class="data-icon">↓</div><div class="panel-kicker">BACKUP</div><h3>Esporta il tuo archivio</h3><p>Scarica un file JSON con diario, libreria, note, impostazioni e tabelle di preparazione. Puoi conservarlo su File, iCloud Drive o inviarlo con AirDrop.</p><button class="primary" id="exportBtn">Esporta backup <span aria-hidden="true">→</span></button></div>
-<div class="panel data-panel"><div class="data-icon">↑</div><div class="panel-kicker">RIPRISTINO</div><h3>Importa un archivio</h3><p>Seleziona un backup precedente. I dati nuovi saranno uniti a quelli presenti, senza sovrascrivere le attività esistenti.</p><input id="importFile" type="file" accept=".json,application/json"><button class="secondary" id="importBtn">Importa backup</button><p class="muted" id="dataStatus"></p></div>
-<div class="notice">I dati personali sono salvati localmente su questo dispositivo. Per trasferirli su un altro dispositivo usa esportazione e importazione manuale.</div>
-</section>
-</main>
-<nav class="tabbar"><button class="tab selected" data-go="home"><span>⌂</span><small>Home</small></button><button class="tab" data-go="programma"><span>▤</span><small>Programma</small></button><button class="tab" data-go="diario"><span>＋</span><small>Diario</small></button><button class="tab" data-go="libreria"><span>▦</span><small>Libreria</small></button><button class="tab" data-go="progressi"><span>↗</span><small>Progressi</small></button><button class="tab" data-go="dati"><span>☷</span><small>Dati</small></button></nav>
-<script src="./training-db.js"></script><script src="./library.js"></script><script src="./coach-engine.js?v=21"></script><script src="./app.js?v=21"></script>
-</body></html>
+
+  <dialog id="coachDialog" class="coach-dialog">
+    <div class="dialog-content">
+      <p class="eyebrow">COACH · CONFRONTO</p><h2 id="coachTitle">Attività registrata</h2>
+      <div id="coachComparison"></div>
+      <p class="coach-note" id="coachNote"></p>
+      <div class="dialog-actions" id="coachActions"></div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./db.js"></script>
+  <script src="./app.js"></script>
+  <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));</script>
+</body>
+</html>
