@@ -11,6 +11,7 @@ function makePlan({ archived = false, includeFuture = true } = {}) {
         kind: "easy",
         title: "Corsa facile",
         description: "35 minuti facili",
+        targets: { distance: 8, zone: "Z2" },
         planned: true,
         optional: false,
         completed: false
@@ -39,6 +40,7 @@ function makeActivity(overrides = {}) {
     id: "activity-1",
     type: "Corsa",
     date: "2026-12-01",
+    distance: 7, effortZone: "Z2",
     rpe: 7,
     fatigue: 8,
     recovery: "poor",
@@ -62,6 +64,14 @@ function prepare(overrides = {}, options = {}) {
   };
 }
 
+test("il confronto misura distanza e zona senza inventare dati mancanti", () => {
+  const session = { targets: { distance: 8, zone: "Z2" } };
+  const comparison = CoachEngine.compareSession(session, { distance: 7, effortZone: "Z2" });
+  assert.equal(comparison.items.length, 2);
+  assert.match(comparison.items[0].result, /-1.00 km; -12.5%/);
+  assert.match(comparison.items[1].result, /coerente/);
+});
+
 test("l'analisi crea una proposta ma non modifica né il programma né l'attività", () => {
   const { activity, plan, result } = prepare();
   assert.equal(result.planChanged, false);
@@ -72,6 +82,7 @@ test("l'analisi crea una proposta ma non modifica né il programma né l'attivit
   assert.equal(activity.linkedSessionId, undefined);
   assert.equal(result.state.pendingProposals.length, 1);
   assert.equal(result.proposal.changes.length, 2);
+  assert.equal(result.proposal.comparison.items.length, 2);
 });
 
 test("l'approvazione applica soltanto le modifiche mostrate nella proposta", () => {
