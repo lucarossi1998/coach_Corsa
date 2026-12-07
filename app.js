@@ -75,7 +75,7 @@ $("workoutForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const activity={
     id:crypto.randomUUID(),type:$("type").value,date:$("date").value,
-    distance:$("distance").value,duration:$("duration").value,hr:$("hr").value,
+    distance:$("distance").value,duration:$("duration").value,hr:$("hr").value,effortZone:$("effortZone").value,
     rpe:$("rpe").value?Number($("rpe").value):null,
     fatigue:$("fatigue").value?Number($("fatigue").value):null,
     recovery:$("recovery").value||"",
@@ -391,7 +391,7 @@ function renderWeekSchedule(plan,row){
     '<label>Giorno<select id="sessionDay">'+WEEKDAY_NAMES.map((name,index)=>'<option value="'+index+'">'+name+'</option>').join("")+'</select></label>'+
     '<label>Tipo di seduta<select id="sessionKind"><option value="quality">Qualità</option><option value="easy">Corsa facile</option><option value="aerobic">Aerobico / tecnica</option><option value="long">Lungo</option><option value="specific">Specifico</option><option value="strength">Forza</option><option value="mobility">Mobilità / recupero</option><option value="race">Gara</option><option value="other">Altro</option></select></label>'+
     '<label>Nome seduta<input id="sessionTitle" maxlength="100" required placeholder="Es. Fondo facile"></label>'+
-    '<label>Contenuto e note<textarea id="sessionDescription" rows="3" placeholder="Descrivi il lavoro, le indicazioni e le modifiche approvate…"></textarea></label>'+
+    '<label>Contenuto e note<textarea id="sessionDescription" rows="3" placeholder="Descrivi il lavoro, le indicazioni e le modifiche approvate…"></textarea></label>'+'<div class="two"><label>Distanza obiettivo (km)<input id="sessionTargetDistance" type="number" min="0" step="0.1" placeholder="Es. 8"></label><label>Durata obiettivo (minuti)<input id="sessionTargetDuration" type="number" min="0" step="1" placeholder="Facoltativa"></label></div>'+'<div class="two"><label>Zona/intensità prevista<select id="sessionTargetZone"><option value="">Non specificata</option><option value="Z1">Z1</option><option value="Z2">Z2</option><option value="Z3">Z3</option><option value="Z4">Z4</option><option value="Z5">Z5</option></select></label><label>Ritmo obiettivo (min/km)<input id="sessionTargetPace" type="number" min="2" max="15" step="0.01" placeholder="Es. 5.2"></label></div>'+
     '<div class="session-editor-checks"><label><input id="sessionOptional" type="checkbox"> Seduta opzionale (non conteggiata nel piano)</label><label><input id="sessionCompleted" type="checkbox"> Seduta completata</label></div>'+
     '<div class="session-editor-actions"><button class="primary" type="submit">Salva seduta</button><button class="secondary" type="button" id="cancelSessionEdit">Annulla</button><button class="danger-button" type="button" id="deleteSessionEdit" hidden>Elimina seduta</button></div></form></div>';
   return '<section class="week-planner-panel">'+
@@ -415,7 +415,8 @@ function writeCoachAdaptationState(state){
 }
 function renderProposalCard(proposal){
   const changes=(proposal.changes||[]).map(change=>'<li>'+esc(change)+'</li>').join("");
-  return '<article class="coach-proposal"><div class="coach-proposal-top"><span class="kind-label">IN ATTESA DELLA TUA DECISIONE</span><strong>'+esc(proposal.date||"")+'</strong></div><h4>'+esc(proposal.title||"Proposta del coach")+'</h4><p>'+esc(proposal.message||"")+'</p><p class="coach-proposal-reason">'+esc(proposal.reason||"")+'</p>'+(changes?'<ul>'+changes+'</ul>':"")+'<div class="coach-proposal-actions"><button type="button" class="primary" data-coach-decision="approve" data-proposal-id="'+esc(proposal.id)+'">Approva modifiche</button><button type="button" class="secondary" data-coach-decision="reject" data-proposal-id="'+esc(proposal.id)+'">Rifiuta</button></div></article>';
+  const comparison=proposal.comparison?.items?.length?'<div class="coach-comparison"><strong>Programmato vs eseguito</strong>'+proposal.comparison.items.map(item=>'<p><span>'+esc(item.label)+'</span><b>'+esc(item.result)+'</b></p>').join("")+'<small>'+esc(proposal.comparison.summary||"Confronto limitato ai dati disponibili.")+'</small></div>':"";
+  return '<article class="coach-proposal"><div class="coach-proposal-top"><span class="kind-label">IN ATTESA DELLA TUA DECISIONE</span><strong>'+esc(proposal.date||"")+'</strong></div><h4>'+esc(proposal.title||"Proposta del coach")+'</h4><p>'+esc(proposal.message||"")+'</p><p class="coach-proposal-reason">'+esc(proposal.reason||"")+'</p>'+(changes?'<ul>'+changes+'</ul>':"")+comparison+'<div class="coach-proposal-actions"><button type="button" class="primary" data-coach-decision="approve" data-proposal-id="'+esc(proposal.id)+'">Approva modifiche</button><button type="button" class="secondary" data-coach-decision="reject" data-proposal-id="'+esc(proposal.id)+'">Rifiuta</button></div></article>';
 }
 function renderAdaptationPanel(){
   const state=readCoachAdaptationState();
@@ -516,6 +517,10 @@ function openSessionEditor(plan,week,dayIndex,session){
   $("sessionKind").value=session?.kind||"easy";
   $("sessionTitle").value=session?.title||"";
   $("sessionDescription").value=session?.description||"";
+  $("sessionTargetDistance").value=session?.targets?.distance??"";
+  $("sessionTargetDuration").value=session?.targets?.duration??"";
+  $("sessionTargetZone").value=session?.targets?.zone??"";
+  $("sessionTargetPace").value=session?.targets?.pace??"";
   $("sessionOptional").checked=session?!!session.optional:false;
   $("sessionCompleted").checked=session?!!session.completed:false;
   $("deleteSessionEdit").hidden=!session;
@@ -612,6 +617,7 @@ function bindPlanInteractions(){
       kind:$("sessionKind").value,
       title:$("sessionTitle").value.trim(),
       description:$("sessionDescription").value.trim(),
+      targets:{distance:$("sessionTargetDistance").value?Number($("sessionTargetDistance").value):null,duration:$("sessionTargetDuration").value?Number($("sessionTargetDuration").value):null,zone:$("sessionTargetZone").value||"",pace:$("sessionTargetPace").value?Number($("sessionTargetPace").value):null},
       completed:$("sessionCompleted").checked,
       completedAt:$("sessionCompleted").checked?(oldSession?.completedAt||new Date().toISOString()):null,
       optional,
