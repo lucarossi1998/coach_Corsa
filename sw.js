@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-corsa-essential-v1";
+const CACHE_NAME = "coach-corsa-essential-v2";
 const APP_FILES = [
   "./",
   "./index.html",
