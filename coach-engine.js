@@ -73,6 +73,7 @@
   }
 
   function findSession(plan, patch) {
+    if (!plan || !Array.isArray(plan.rows)) return null;
     const row = (plan.rows || []).find(item => (item.days || []).some(day => day.date === patch.dayDate));
     const day = row && (row.days || []).find(item => item.date === patch.dayDate);
     if (!day || !Array.isArray(day.sessions)) return null;
