@@ -298,3 +298,23 @@ body.dark .coach-feedback{background:#26382b;border-color:#405342;color:#d9e8d1}
 body.dark .coach-feedback.warning,body.dark .coach-feedback.review{background:#403725;border-color:#665537;color:#f0dcb5}
 body.dark .coach-adaptation-panel{background:#19251e;border-color:#2b3c31}
 body.dark .coach-adaptation-panel h3,body.dark .coach-adaptation-panel>p strong{color:#edf4ec}
+
+
+/* COACH ASSISTENTE v20 — proposte esplicite e decisione dell'utente */
+.coach-panel-intro{font-size:10px;line-height:1.55;color:var(--cc-muted);margin:0 0 12px}
+.coach-proposal{margin:12px 0;padding:14px;border:1px solid var(--cc-line);border-radius:14px;background:var(--cc-card)}
+.coach-proposal-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.coach-proposal-top strong{font-size:10px;color:var(--cc-muted)}
+.coach-proposal h4{font-size:13px;margin:4px 0 8px;color:var(--cc-ink)}
+.coach-proposal p{font-size:10px;line-height:1.5;margin:6px 0;color:var(--cc-ink)}
+.coach-proposal .coach-proposal-reason{color:var(--cc-muted)}
+.coach-proposal ul{padding-left:18px;margin:9px 0}
+.coach-proposal li{font-size:10px;line-height:1.5;margin:5px 0;color:var(--cc-ink)}
+.coach-proposal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.coach-proposal-actions button{flex:1;min-width:125px;padding:10px 12px;font-size:10px}
+.coach-history{margin-top:12px;border-top:1px solid var(--cc-line);padding-top:10px}
+.coach-history summary{font-size:10px;font-weight:700;color:var(--cc-muted);cursor:pointer}
+.coach-history p{font-size:10px;line-height:1.5;color:var(--cc-muted);margin:8px 0}
+body.dark .coach-proposal{background:#1b2920;border-color:#35483a}
+body.dark .coach-proposal h4,body.dark .coach-proposal p,body.dark .coach-proposal li{color:#edf4ec}
+body.dark .coach-proposal .coach-proposal-reason,body.dark .coach-proposal-top strong{color:#b4c3b4}
