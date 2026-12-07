@@ -413,115 +413,43 @@ function renderWeekSchedule(plan,row){
 
 const COACH_ADAPTATION_KEY="coach-adaptation-state";
 function readCoachAdaptationState(){
-  try{return JSON.parse(localStorage.getItem(COACH_ADAPTATION_KEY)||"null")||{history:[],undo:null};}
-  catch(_){return {history:[],undo:null};}
+  try{return CoachEngine.normalizeState(JSON.parse(localStorage.getItem(COACH_ADAPTATION_KEY)||"null"));}
+  catch(_){return CoachEngine.normalizeState(null);}
 }
 function writeCoachAdaptationState(state){
   localStorage.setItem(COACH_ADAPTATION_KEY,JSON.stringify(state));
-}
-function addCoachHistory(state,event){
-  state.history=Array.isArray(state.history)?state.history:[];
-  state.history.unshift({...event,createdAt:new Date().toISOString()});
-  state.history=state.history.slice(0,20);
 }
 function renderAdaptationPanel(){
   const state=readCoachAdaptationState();
   const last=state.history[0];
   if(!last)return "";
   const history=state.history.slice(0,4).map(item=>'<p><strong>'+esc(item.date||"")+'</strong> · '+esc(item.message||"")+'</p>').join("");
-  return '<section class="coach-adaptation-panel"><div class="panel-kicker">COACH ADATTIVO</div><h3>Risposta al carico registrato</h3>'+history+(state.undo&&state.undo.beforePlan?'<button type="button" class="secondary coach-undo-button" data-undo-adaptation="1">Annulla ultimo adattamento</button>':'')+'<p class="coach-adaptation-note">Gli adattamenti riguardano solo le sedute future della settimana interessata. La macroperiodizzazione resta invariata.</p></section>';
+  const canUndo=state.undo&&Array.isArray(state.undo.patches)&&state.undo.patches.length>0;
+  return '<section class="coach-adaptation-panel"><div class="panel-kicker">COACH ADATTIVO</div><h3>Risposta al carico registrato</h3>'+history+(canUndo?'<button type="button" class="secondary coach-undo-button" data-undo-adaptation="1">Annulla ultimo intervento del coach</button>':'')+'<p class="coach-adaptation-note">L’annullamento ripristina solo i campi modificati dal coach e mantiene le modifiche manuali successive. La macroperiodizzazione resta invariata.</p></section>';
 }
-function undoLastAdaptation(){
+async function undoLastAdaptation(){
   const state=readCoachAdaptationState();
-  if(!state.undo||!state.undo.beforePlan)return;
-  const restored=state.undo.beforePlan;
-  localStorage.setItem("coach-race-plan",JSON.stringify(restored));
-  addCoachHistory(state,{date:dateKey(new Date()),level:"info",message:"Ultimo adattamento annullato: programma precedente ripristinato."});
-  state.undo=null;
-  writeCoachAdaptationState(state);
-  renderRacePlan(restored);
+  if(!state.undo||!Array.isArray(state.undo.patches))return;
+  const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
+  const activities=await all();
+  const activity=state.undo.activityId?activities.find(item=>item.id===state.undo.activityId)||null:null;
+  const result=CoachEngine.undoLast({state,plan,activity});
+  if(!result.undone)return;
+  if(result.plan)localStorage.setItem("coach-race-plan",JSON.stringify(result.plan));
+  writeCoachAdaptationState(result.state);
+  if(result.activity)await writeItem(STORE,result.activity);
+  renderRacePlan(result.plan);
   days();
+  await refresh();
 }
 function applyCoachEngine(activity){
-  if(!activity||!activity.date||activity.type==="Riposo")return null;
   const plan=JSON.parse(localStorage.getItem("coach-race-plan")||"null");
-  if(!plan||!Array.isArray(plan.rows))return {message:"Attività salvata. Non c'è un programma settimanale attivo da adattare.",level:"info"};
-  const row=plan.rows.find(item=>(item.days||[]).some(day=>day.date===activity.date));
-  if(!row)return {message:"Attività salvata. La data non appartiene a una settimana del programma: nessun adattamento automatico applicato.",level:"info"};
-  if(row.archived)return {message:"Attività salvata. La settimana è archiviata: il programma è stato lasciato invariato.",level:"info"};
-  const day=row.days.find(item=>item.date===activity.date);
-  const today=dateKey(new Date());
   const state=readCoachAdaptationState();
-  const painReported=activity.pain===true;
-  if(painReported){
-    const message="Hai segnalato un dolore/fastidio. Non ho modificato né completato sedute automaticamente: valuta il sintomo e non forzare l'allenamento se persiste o peggiora.";
-    addCoachHistory(state,{date:activity.date,level:"review",message});
-    writeCoachAdaptationState(state);
-    return {message,level:"review"};
-  }
-  const beforePlan=JSON.parse(JSON.stringify(plan));
-  let matched=null;
-  const matchKinds=activity.type==="Corsa"?["quality","easy","aerobic","long","specific"]:activity.type==="Calisthenics"?["strength"]:[];
-  if(matchKinds.length&&day){
-    const candidates=(day.sessions||[]).filter(session=>matchKinds.includes(session.kind)&&session.planned!==false&&!session.optional&&!session.completed);
-    if(candidates.length===1){
-      matched=candidates[0];
-      matched.completed=true;
-      matched.completedAt=new Date().toISOString();
-      matched.diaryActivityId=activity.id;
-      activity.linkedSessionId=matched.id;
-      activity.linkedSessionTitle=matched.title;
-    }
-  }
-  const rpe=Number(activity.rpe)||0;
-  const fatigue=Number(activity.fatigue)||0;
-  const recoveryPoor=activity.recovery==="poor";
-  const highLoad=fatigue>=8||(rpe>=9&&fatigue>=6)||(recoveryPoor&&(fatigue>=6||rpe>=7))||(activity.type==="Calciotto"&&rpe>=8);
-  let adapted=null;
-  if(highLoad){
-    const future=(row.days||[]).filter(item=>item.date>activity.date&&item.date>=today)
-      .flatMap(item=>(item.sessions||[]).map(session=>({day:item,session})))
-      .filter(x=>["quality","specific","long"].includes(x.session.kind)&&x.session.planned!==false&&!x.session.optional&&!x.session.completed)
-      .sort((a,b)=>a.day.date.localeCompare(b.day.date));
-    const target=future[0];
-    if(target){
-      const severe=fatigue>=9||(rpe>=9&&fatigue>=7);
-      const wasLong=target.session.kind==="long";
-      target.session.originalKind=target.session.kind;
-      target.session.originalTitle=target.session.title;
-      target.session.kind=severe?"mobility":"easy";
-      target.session.title=severe?"Recupero al posto della seduta chiave":(wasLong?"Fondo facile ridotto":"Corsa facile di recupero (adattata)");
-      target.session.description=severe
-        ?"OBIETTIVO: recuperare. La seduta intensa è stata sostituita con riposo o cammino molto facile. Non recuperare il lavoro saltato. Riprendi solo quando le sensazioni sono tornate normali."
-        :(wasLong
-          ?"OBIETTIVO: ridurre il carico. Riduci la durata prevista di circa il 20–30%, resta a RPE 2–3/10 e interrompi se la fatica aumenta o compare dolore. Non recuperare i chilometri tagliati."
-          :"OBIETTIVO: assorbire il carico recente. Sostituisci il lavoro qualitativo con corsa facile breve a RPE 2–3/10, senza progressioni né allunghi. Se la fatica non migliora, scegli riposo.");
-      target.session.autoAdaptedByCoach=true;
-      target.session.autoAdaptationReason="Carico percepito elevato registrato il "+activity.date+" (RPE "+(activity.rpe??"n.d.")+", fatica "+(activity.fatigue??"n.d.")+"/10).";
-      adapted=target;
-    }
-  }
-  if(matched||adapted){
-    localStorage.setItem("coach-race-plan",JSON.stringify(plan));
-    const parts=[];
-    if(matched)parts.push("seduta del "+activity.date+" associata e segnata completata");
-    if(adapted)parts.push("seduta del "+adapted.day.date+" alleggerita automaticamente");
-    const message="Coach: "+parts.join("; ")+". Motivo: "+(adapted?"carico percepito elevato; ho ridotto il prossimo stimolo chiave.":"registrazione compatibile con la seduta prevista.")+" La macroperiodizzazione non è stata modificata.";
-    addCoachHistory(state,{date:activity.date,level:"applied",message,activityId:activity.id});
-    state.undo={beforePlan,activityId:activity.id,createdAt:new Date().toISOString()};
-    writeCoachAdaptationState(state);
-    return {message,level:"applied",changed:true};
-  }
-  if(highLoad){
-    const message="Carico elevato registrato, ma non ci sono sedute future modificabili in questa settimana. Non ho recuperato né spostato allenamenti.";
-    addCoachHistory(state,{date:activity.date,level:"info",message});
-    writeCoachAdaptationState(state);
-    return {message,level:"info"};
-  }
-  if(!matched){
-    return {message:"Attività salvata. Non ho trovato una seduta programmata univoca da associare e non ci sono segnali sufficienti per modificare il piano.",level:"info"};
-  }
-  return null;
+  const result=CoachEngine.applyActivity({activity,plan,state,today:dateKey(new Date())});
+  if(result.planChanged&&result.plan)localStorage.setItem("coach-race-plan",JSON.stringify(result.plan));
+  if(result.stateChanged)writeCoachAdaptationState(result.state);
+  if(result.activity)Object.assign(activity,result.activity);
+  return {message:result.message,level:result.level,changed:result.planChanged};
 }
 
 function renderRacePlan(plan){
