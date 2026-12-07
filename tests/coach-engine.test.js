@@ -39,7 +39,7 @@ function makeActivity(overrides = {}) {
     id: "activity-1",
     type: "Corsa",
     date: "2026-12-01",
-    rpe: 9,
+    rpe: 7,
     fatigue: 8,
     recovery: "poor",
     pain: false,
@@ -149,7 +149,7 @@ test("una settimana archiviata resta invariata", () => {
 test("un carico elevato senza sedute future non inventa o sposta allenamenti", () => {
   const plan = makePlan({ includeFuture: false });
   const result = CoachEngine.applyActivity({
-    activity: makeActivity(),
+    activity: makeActivity({ type: "Calciotto" }),
     plan,
     state: null,
     today: "2026-12-01"
