@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090a0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="RIMINI RUN 2027 — Il tuo coaching. In tasca.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./styles.css">
+<title>RIMINI RUN 2027</title>
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <a class="brand" href="#" aria-label="Rimini Run home"><span class="brand-mark">R</span><span><b>RIMINI RUN</b><small>MARATHON 2027</small></span></a>
+  <button class="avatar" id="settingsButton" aria-label="Impostazioni">LR</button>
+</header>
+<main>
+<section class="greeting">
+  <p class="eyebrow" id="today">LA TUA PREPARAZIONE</p>
+  <h1 id="greetingTitle">Buongiorno!</h1>
+  <p class="subheading">Un passo alla volta. Ci vediamo al traguardo.</p>
+</section>
+<section class="race-card">
+  <div class="race-top"><span class="live-dot"></span><span>OBIETTIVO · 18 APRILE 2027</span><span class="race-pill">RIMINI</span></div>
+  <div class="race-main"><div><p class="eyebrow">PROSSIMO OBIETTIVO</p><h2 id="nextDistance">10 <small>km</small></h2><p class="race-name" id="nextType">Lungo facile · Sabato</p></div><div class="shoe-art" aria-hidden="true">🏃</div></div>
+  <p class="race-description" id="nextDescription">Ritmo tranquillo · Obiettivo: costruire resistenza</p>
+  <div class="race-bottom"><span>MARATONA DI RIMINI</span><span id="countdown">—</span></div>
+</section>
+<section class="section">
+  <div class="section-title"><div><p class="eyebrow">IL TUO PERCORSO</p><h2>La tua settimana</h2></div><button class="quiet-button" id="weekDetails">Vedi tutto <span>↗</span></button></div>
+  <div class="week-card" id="weekList" aria-label="Programma settimanale">
+    <div class="day-row done"><span class="day-name">LUN</span><span class="day-symbol">✓</span><span class="day-workout"><b>Riposo</b><small>Recupero</small></span><span class="day-state">Fatto</span></div>
+    <div class="day-row done"><span class="day-name">MAR</span><span class="day-symbol run">↗</span><span class="day-workout"><b>Corsa · 9,02 km</b><small>Corsa facile</small></span><span class="day-state">Fatto</span></div>
+    <div class="day-row done"><span class="day-name">MER</span><span class="day-symbol strength">⌁</span><span class="day-workout"><b>Forza · Full Body A</b><small>Forza generale</small></span><span class="day-state">Fatto</span></div>
+    <div class="day-row current"><span class="day-name">GIO</span><span class="day-symbol run">↗</span><span class="day-workout"><b>Corsa facile · 5 km</b><small>Z2 · ritmo conversazionale</small></span><span class="day-state">Oggi</span></div>
+    <div class="day-row"><span class="day-name">VEN</span><span class="day-symbol">–</span><span class="day-workout"><b>Riposo</b><small>Recupero</small></span><span class="day-state">—</span></div>
+    <div class="day-row"><span class="day-name">SAB</span><span class="day-symbol run">↗</span><span class="day-workout"><b>Lungo · 10 km</b><small>Costruzione resistenza</small></span><span class="day-state">In programma</span></div>
+    <div class="day-row"><span class="day-name">DOM</span><span class="day-symbol">–</span><span class="day-workout"><b>Riposo</b><small>Recupero</small></span><span class="day-state">—</span></div>
+  </div>
+</section>
+<section class="section log-section">
+ <div class="section-title"><div><p class="eyebrow">IL TUO DIARIO</p><h2>Registra un allenamento</h2></div><span class="plus-icon">＋</span></div>
+ <p class="log-intro">Inserisci i dati e aggiorna il tuo diario.</p>
+ <form id="quickLog" class="log-card">
+  <label class="field-label" for="actualKm">Chilometri reali</label>
+  <div class="km-input"><input id="actualKm" name="actualKm" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0,00" required><span>KM</span></div>
+  <div class="range-head"><label class="field-label" for="effort">Fatica percepita</label><output id="effortValue">4/10</output></div>
+  <input id="effort" name="effort" type="range" min="1" max="10" value="4">
+  <button class="primary-button" type="submit">Salva allenamento <span>→</span></button>
+  <p class="form-feedback" id="formFeedback" role="status"></p>
+ </form>
+</section>
+<section class="bottom-note"><span class="note-icon">✳</span><p><b>La costanza costruisce il risultato.</b><br>Il tuo percorso, i tuoi dati, un obiettivo.</p></section>
+</main>
+<nav class="tabbar" aria-label="Navigazione principale">
+<button class="tab active" data-tab="home"><span>⌂</span>Home</button>
+<button class="tab" data-tab="calendar"><span>▦</span>Calendario</button>
+<button class="tab" data-tab="diary"><span>◷</span>Diario</button>
+<button class="tab" data-tab="archive"><span>▤</span>Archivio</button>
+</nav>
+</div>
+<script src="./database.js"></script><script src="./app.js"></script>
+</body></html>
