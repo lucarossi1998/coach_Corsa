@@ -1,18 +1,11 @@
 {
-  "name": "Coach Corsa Essential",
-  "short_name": "Coach Corsa",
-  "description": "Programma, diario e progressi della tua corsa.",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
-  "icons": [
-    {
-      "src": "./assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
+  "name":"Rimini Marathon 2027 · Coach Corsa",
+  "short_name":"Rimini 2027",
+  "description":"Piano settimanale della Maratona di Rimini con registro dei chilometri fatti.",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "background_color":"#000000",
+  "theme_color":"#000000",
+  "icons":[{"src":"./assets/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }
