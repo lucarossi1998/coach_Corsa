@@ -1,0 +1,1 @@
+(()=>{"use strict";const KEY="rimini-run-2027-log-v1";function read(){try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch{return[]}}function add(entry){const items=read();items.unshift(entry);localStorage.setItem(KEY,JSON.stringify(items));return items}window.RiminiDB={read,add,clear(){localStorage.removeItem(KEY)}}})();
