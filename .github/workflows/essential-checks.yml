@@ -2,7 +2,7 @@ name: Essential Edition checks
 
 on:
   push:
-    branches: [essential-edition]
+    branches: [essential-edition, essential-preview]
   pull_request:
     branches: [essential-edition]
 
